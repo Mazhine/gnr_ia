@@ -15,8 +15,8 @@ services:
     image: qdrant/qdrant:v1.20.2
     restart: unless-stopped
     ports:
-      - "6333:6333" # API HTTP
-      - "6334:6334" # gRPC
+      - "127.0.0.1:6333:6333" # API HTTP
+      - "127.0.0.1:6334:6334" # gRPC
     volumes:
       - qdrant_data:/qdrant/storage
 
@@ -28,7 +28,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-maintidoc}
       POSTGRES_DB: ${POSTGRES_DB:-maintidoc}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
@@ -55,9 +55,30 @@ services:
       - --port
       - "5000"
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - mlflow_data:/mlflow
+
+  # Stockage objet des figures extraites et des manifestes d'ingestion.
+  # Qdrant garde les vecteurs et les metadonnees de recherche ; MinIO garde les
+  # fichiers, qui n'ont pas leur place dans une charge utile de vecteur.
+  #
+  # MinIO a retire ses images officielles des registres publics en 2025 :
+  # `minio/minio` n'est plus tirable. On utilise donc le miroir communautaire
+  # `pgsty/minio`, qui republie le meme binaire a une version fige. C'est le
+  # seul ecart d'image du compose, et il est documente dans le README.
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-maintidoc}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-maintidoc123}
+    ports:
+      - "127.0.0.1:9000:9000" # API S3
+      - "127.0.0.1:9001:9001" # console web
+    volumes:
+      - minio_data:/data
 
 # Ajoutes en phase 5 : api (FastAPI), ui (Streamlit), mcp-server.
 # Ils resteront des conteneurs applicatifs sans acces GPU : le modele tourne
@@ -67,3 +88,4 @@ volumes:
   qdrant_data:
   pg_data:
   mlflow_data:
+  minio_data:

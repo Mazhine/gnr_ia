@@ -1,0 +1,36 @@
+# Comptes fictifs du prototype. Aucun mot de passe : l'authentification
+# federée est hors périmètre (docs/scope.md), et un mot de passe en clair dans
+# un dépôt public serait pire qu'utile.
+#
+# Le modèle d'accès du livrable 1 est conservé : deux périmètres techniques
+# étanches et un groupe transverse. La règle est écrite ici plutôt que dans le
+# code pour qu'un auditeur puisse la lire et la modifier sans ouvrir Python.
+utilisateurs:
+  - identifiant: tech_asc_01
+    nom: Nadia BELKACEM
+    groupes: [techniciens_ascenseurs]
+
+  - identifiant: tech_portes_01
+    nom: Yanis MOREL
+    groupes: [techniciens_portes]
+
+  - identifiant: resp_maintenance
+    nom: Claire DUVAL
+    groupes: [responsables]
+
+  # Compte volontairement sans droit : il sert à démontrer qu'un utilisateur
+  # sans groupe n'obtient rien, pas même une erreur qui divulguerait un titre.
+  - identifiant: stagiaire_01
+    nom: Sami ROUSSEAU
+    groupes: []
+
+groupes:
+  techniciens_ascenseurs:
+    voit: [techniciens_ascenseurs]
+  techniciens_portes:
+    voit: [techniciens_portes]
+  # Transverse : lit les deux périmètres, en lecture seule. Ce n'est pas un
+  # contournement du filtre, c'est une règle explicite, appliquée elle aussi
+  # dans la requête Qdrant.
+  responsables:
+    voit: [techniciens_ascenseurs, techniciens_portes, responsables]

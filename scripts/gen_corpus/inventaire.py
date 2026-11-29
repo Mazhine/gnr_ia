@@ -75,12 +75,26 @@ VERIFICATION_AUTOMATIQUE = "contrôle automatique (verifier.py) ; relecture huma
 # restent marqués « à compléter » : un prénom dans cette colonne est une
 # affirmation vérifiable à l'oral, pas une formalité de rendu.
 RELUS: set[str] = {
-    "asc_manuel_a", "asc_manuel_a_v2", "pa_proc_reglage_capteurs", "pa_note_internet",
-    "asc_note_service", "asc_proc_scannee", "pa_manuel_scanne", "pa_proc_scannee",
-    "asc_manuel_en", "pa_manuel_en",
-    "asc_photo_plaque", "pa_photo_plaque", "asc_photo_armoire", "asc_photo_boite_cabine",
-    "pa_photo_boite_cmd", "pa_photo_voyant",
-    "asc_schema_armoire", "asc_schema_boucle_secu", "pa_schema_boucle", "pa_schema_moteur",
+    "asc_manuel_a",
+    "asc_manuel_a_v2",
+    "pa_proc_reglage_capteurs",
+    "pa_note_internet",
+    "asc_note_service",
+    "asc_proc_scannee",
+    "pa_manuel_scanne",
+    "pa_proc_scannee",
+    "asc_manuel_en",
+    "pa_manuel_en",
+    "asc_photo_plaque",
+    "pa_photo_plaque",
+    "asc_photo_armoire",
+    "asc_photo_boite_cabine",
+    "pa_photo_boite_cmd",
+    "pa_photo_voyant",
+    "asc_schema_armoire",
+    "asc_schema_boucle_secu",
+    "pa_schema_boucle",
+    "pa_schema_moteur",
 }
 VERIFICATION_RELUE = "CHATER (relecture ciblée, assertions de revue-corpus.md)"
 

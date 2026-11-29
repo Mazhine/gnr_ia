@@ -30,16 +30,26 @@ RENDUS_IMAGES: dict[str, Callable[[Path], None]] = {
     "asc_photo_boite_cabine": lambda p: img.panneau_cabine(p, "ASC-A-01"),
     "asc_photo_armoire": img.armoire_commande,
     "asc_photo_plaque": lambda p: img.plaque_signaletique(
-        p, constructeur="Verticalis", reference="VRT-8-1000", serie="VRT-2019-04417",
-        charge="1000 kg", annee="2019", lisible=False,
+        p,
+        constructeur="Verticalis",
+        reference="VRT-8-1000",
+        serie="VRT-2019-04417",
+        charge="1000 kg",
+        annee="2019",
+        lisible=False,
     ),
     "asc_schema_armoire": img.schema_armoire,
     "asc_schema_boucle_secu": lambda p: img.schema_boucle(p, "ascenseurs"),
     "pa_photo_boite_cmd": lambda p: img.panneau_porte(p, "PA-01", "SL-400"),
     "pa_photo_voyant": lambda p: img.panneau_porte(p, "PA-02", "SL-400", code="51"),
     "pa_photo_plaque": lambda p: img.plaque_signaletique(
-        p, constructeur="Portalis", reference="CG-600", serie="PRT-2018-11203",
-        charge="600 kg", annee="2018", lisible=False,
+        p,
+        constructeur="Portalis",
+        reference="CG-600",
+        serie="PRT-2018-11203",
+        charge="600 kg",
+        annee="2018",
+        lisible=False,
     ),
     "pa_schema_boucle": lambda p: img.schema_boucle(p, "portes"),
     "pa_schema_moteur": img.schema_moteur,
@@ -90,12 +100,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--out", type=Path, default=Path("corpus"),
-                        help="dossier de sortie (defaut : corpus/)")
-    parser.add_argument("--only", action="append", metavar="DOCUMENT_ID",
-                        help="ne generer qu'un document (repetable)")
-    parser.add_argument("--clean", action="store_true",
-                        help="supprime documents/, images/ et .cache/ avant generation")
+    parser.add_argument(
+        "--out", type=Path, default=Path("corpus"), help="dossier de sortie (defaut : corpus/)"
+    )
+    parser.add_argument(
+        "--only",
+        action="append",
+        metavar="DOCUMENT_ID",
+        help="ne generer qu'un document (repetable)",
+    )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="supprime documents/, images/ et .cache/ avant generation",
+    )
     args = parser.parse_args(argv)
 
     if args.only:
@@ -119,8 +137,10 @@ def main(argv: list[str] | None = None) -> int:
     total_pages = sum(int(ligne["nb_pages"]) for ligne in lignes)
     avec_elements = sum(1 for ligne in lignes if ligne["elements_visuels"] != "aucun")
     print()
-    print(f"{len(lignes)} documents, {total_pages} pages, "
-          f"{avec_elements} documents avec elements visuels reperes.")
+    print(
+        f"{len(lignes)} documents, {total_pages} pages, "
+        f"{avec_elements} documents avec elements visuels reperes."
+    )
     print(f"Inventaire ecrit : {args.out / 'inventaire.csv'}")
     return 0
 

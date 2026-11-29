@@ -1,0 +1,5 @@
+composant,option,qualite,temps,memoire,licence,decision,cer_moyen,confiance_moyenne,duree_par_page_s,memoire_mo,top1_image_texte,top1_texte_image,mrr,marge_moyenne,nb_figures,duree_chargement_s,duree_images_s,top1_photo,nb_images
+OCR,"RapidOCR (PP-OCRv4, ONNX)",CER 14.5 %,22.2 s/page,198 Mo,Apache-2.0,ecarte,0.1451,0.978,22.22,198,,,,,,,,,
+OCR,EasyOCR (fr + en),CER 7.1 %,33.9 s/page,5212 Mo,Apache-2.0,retenu,0.0711,0.849,33.87,5212,,,,,,,,,
+Encodeur image,google/siglip2-base-patch16-224,"Top-1 texte→image 28.6 %, photo→image 71.4 % (14 images)",4.2 s pour 14 images + requetes,771 Mo (pic GPU),Apache-2.0,retenu,,,,,0.357,0.286,0.502,-0.0192,14,11.4,4.2,0.714,14
+Encodeur image,clip-ViT-B-32 + clip-ViT-B-32-multilingual-v1,"Top-1 texte→image 21.4 %, photo→image 57.1 % (14 images)",2.0 s pour 14 images + requetes,1130 Mo (pic GPU),Apache-2.0,ecarte,,,,,0.286,0.214,0.528,-0.0065,14,11.8,2.0,0.571,14

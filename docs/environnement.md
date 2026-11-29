@@ -28,8 +28,9 @@ verification se fait en deux lignes :
 
 ```python
 import torch
-torch.cuda.is_available()          # doit valoir True
-torch.cuda.get_device_capability() # doit valoir (12, 0)
+
+torch.cuda.is_available()  # doit valoir True
+torch.cuda.get_device_capability()  # doit valoir (12, 0)
 ```
 
 ### Installation de PyTorch, et le piege du CDN

@@ -1,0 +1,52 @@
+{
+  "texte": {
+    "n": 20,
+    "recall_5": 0.95,
+    "mrr_10": 0.8405555555555555,
+    "recall_5_document": 0.95,
+    "mrr_10_document": 0.8655555555555555,
+    "par_type": {
+      "ambigue": {
+        "n": 2.0,
+        "recall_5": 1.0
+      },
+      "contradictoire": {
+        "n": 2.0,
+        "recall_5": 1.0
+      },
+      "photo": {
+        "n": 5.0,
+        "recall_5": 0.8
+      },
+      "texte": {
+        "n": 11.0,
+        "recall_5": 1.0
+      }
+    }
+  },
+  "hybride": {
+    "n": 20,
+    "recall_5": 1.0,
+    "mrr_10": 0.86,
+    "recall_5_document": 1.0,
+    "mrr_10_document": 0.9099999999999999,
+    "par_type": {
+      "ambigue": {
+        "n": 2.0,
+        "recall_5": 1.0
+      },
+      "contradictoire": {
+        "n": 2.0,
+        "recall_5": 1.0
+      },
+      "photo": {
+        "n": 5.0,
+        "recall_5": 1.0
+      },
+      "texte": {
+        "n": 11.0,
+        "recall_5": 1.0
+      }
+    }
+  }
+}

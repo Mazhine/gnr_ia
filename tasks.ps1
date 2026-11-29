@@ -48,7 +48,12 @@ Taches disponibles :
   diagrammes   Regenere les figures du rapport (docs/diagrammes)
   rapport      Regenere le rapport PDF a partir de l'inventaire
   livrable     Assemble le ZIP du livrable 1 (lien lu dans git origin)
-  infra-up     Demarre Qdrant, PostgreSQL et MLflow (Docker Desktop requis)
+  ingest       Ingere le corpus puis reconstruit l'index (Qdrant)
+  eval         Evalue les 20 questions (texte seul vs texte + images)
+  api          Lance l'API FastAPI sur 127.0.0.1:8000
+  ui           Lance l'interface Streamlit sur 127.0.0.1:8501
+  livrable-l2  Assemble le ZIP du livrable 2
+  infra-up     Demarre Qdrant, PostgreSQL, MinIO et MLflow (Docker Desktop requis)
   infra-down   Arrete l'infrastructure
 "@
     }
@@ -88,6 +93,20 @@ Taches disponibles :
     # Le lien GitHub est lu dans le remonte git : l'archive ne peut pas partir
     # avec un lien vide.
     livrable     = { & $Python -m scripts.build_livrable }
+
+    ingest       = { & $Python -m scripts.ingest --corpus corpus/ }
+
+    eval         = { & $Python -m scripts.evaluer_recherche }
+
+    api          = {
+        & $Python -m uvicorn maintidoc.api.app:creer_app --factory --host 127.0.0.1 --port 8000
+    }
+
+    ui           = {
+        & $Python -m streamlit run src/maintidoc/ui/streamlit_app.py --server.port 8501
+    }
+
+    "livrable-l2" = { & $Python -m scripts.build_livrable_l2 }
 
     "infra-up"   = { docker compose up -d }
 

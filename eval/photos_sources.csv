@@ -1,0 +1,6 @@
+question_id,source,transformation
+Q16,corpus/images/asc_photo_boite_cabine.png,rotation_3deg+crop_4pct+jpeg_q85
+Q17,corpus/images/asc_photo_armoire.png,rotation_-2deg+crop_5pct+jpeg_q85
+Q18,corpus/images/asc_photo_plaque.png,rotation_2deg+flou_leger+jpeg_q80
+Q19,corpus/images/pa_photo_boite_cmd.png,rotation_3deg+crop_3pct+jpeg_q85
+Q20,corpus/images/pa_photo_voyant.png,rotation_-3deg+recadrage_serre+jpeg_q85

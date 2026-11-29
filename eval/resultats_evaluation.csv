@@ -1,0 +1,41 @@
+question_id,type_question,configuration,utilisateur,elements_attendus,photo,acces_refuse,rang_element,rang_document,succes_top5,document_top1,page_top1,documents_top5,duree_ms
+Q01,contradictoire,texte,resp_maintenance,asc_manuel_a_v2 p.4,,0,1,1,1,asc_manuel_a_v2,4,asc_manuel_a_v2 | asc_manuel_a | asc_manuel_mc | asc_manuel_a_v2 | asc_manuel_a,28997
+Q02,contradictoire,texte,resp_maintenance,pa_note_internet p.1,,0,1,1,1,pa_note_internet,1,pa_note_internet | pa_histo_pa01 | pa_manuel_pa01 | pa_proc_reglage_capteurs | pa_proc_entretien,139
+Q03,ambigue,texte,resp_maintenance,asc_codes_defaut p.2 | pa_codes_defaut p.2,,0,1,1,1,asc_codes_defaut,2,asc_codes_defaut | pa_codes_defaut | asc_proc_consignation | pa_codes_defaut | asc_codes_defaut,84
+Q04,ambigue,texte,resp_maintenance,pa_codes_defaut p.2,,0,1,1,1,pa_codes_defaut,2,pa_codes_defaut | asc_codes_defaut | asc_codes_defaut | asc_manuel_a | asc_manuel_a_v2,100
+Q05,texte,texte,tech_asc_01,asc_proc_consignation p.2,,0,1,1,1,asc_proc_consignation,2,asc_proc_consignation | asc_manuel_a_v2 | asc_proc_consignation | asc_manuel_a | asc_manuel_mc,87
+Q06,texte,texte,tech_asc_01,asc_proc_deblocage p.2,,0,1,1,1,asc_proc_deblocage,2,asc_proc_deblocage | asc_proc_deblocage | asc_proc_deblocage | asc_proc_deblocage | asc_proc_consignation,75
+Q07,texte,texte,tech_asc_01,asc_manuel_mc p.2,,0,1,1,1,asc_manuel_mc,2,asc_manuel_mc | asc_manuel_mc | asc_manuel_mc | asc_manuel_mc | asc_manuel_mc,161
+Q08,texte,texte,tech_asc_01,asc_manuel_en p.2,,0,1,1,1,asc_manuel_en,2,asc_manuel_en | asc_fiche_secu_elec | asc_codes_defaut | asc_codes_defaut | asc_proc_consignation,75
+Q09,texte,texte,tech_asc_01,asc_manuel_a p.6 | asc_manuel_a_v2 p.6,,0,2,2,1,asc_manuel_mc,6,asc_manuel_mc | asc_manuel_a_v2 | asc_manuel_a | asc_manuel_a | asc_manuel_a_v2,80
+Q10,texte,texte,tech_asc_01,asc_fiche_secu_elec p.2,,0,1,1,1,asc_fiche_secu_elec,2,asc_fiche_secu_elec | asc_fiche_secu_elec | asc_fiche_secu_elec | asc_fiche_secu_elec | asc_fiche_secu_cuvette,109
+Q11,texte,texte,tech_portes_01,pa_proc_degagement p.2,,0,1,1,1,pa_proc_degagement,2,pa_proc_degagement | pa_manuel_pa01 | pa_manuel_pg01 | pa_proc_degagement | pa_proc_degagement,102
+Q12,texte,texte,tech_portes_01,pa_manuel_scanne p.2,,0,2,2,1,pa_manuel_pa01,2,pa_manuel_pa01 | pa_manuel_scanne | pa_manuel_scanne | pa_manuel_pg01 | pa_proc_degagement,85
+Q13,texte,texte,tech_portes_01,pa_proc_reglage_capteurs p.2,,0,2,1,1,pa_proc_reglage_capteurs,1,pa_proc_reglage_capteurs | pa_proc_reglage_capteurs | pa_codes_defaut | pa_proc_reglage_capteurs | pa_proc_reglage_capteurs,93
+Q14,texte,texte,tech_asc_01,asc_histo_a_2025 p.2,,0,1,1,1,asc_histo_a_2025,2,asc_histo_a_2025 | asc_histo_a_2025 | asc_histo_b_2025 | asc_histo_b_2025 | asc_proc_consignation,89
+Q15,texte,texte,tech_asc_01,asc_proc_scannee p.2,,0,5,5,1,asc_manuel_a,4,asc_manuel_a | asc_manuel_a_v2 | asc_manuel_mc | asc_fiche_secu_elec | asc_proc_scannee,97
+Q16,photo,texte,tech_asc_01,asc_photo_boite_cabine p.1,Q16.jpg,0,1,1,1,asc_photo_boite_cabine,1,asc_photo_boite_cabine | asc_manuel_a | asc_manuel_a | asc_manuel_a_v2 | asc_manuel_mc,80
+Q17,photo,texte,tech_asc_01,asc_photo_armoire p.1,Q17.jpg,0,1,1,1,asc_photo_armoire,1,asc_photo_armoire | asc_schema_armoire | asc_proc_consignation | asc_fiche_secu_elec | asc_fiche_secu_elec,107
+Q18,photo,texte,tech_asc_01,asc_photo_plaque p.1,Q18.jpg,0,1,1,1,asc_photo_plaque,1,asc_photo_plaque | asc_histo_b_2025 | asc_histo_a_2025 | asc_manuel_en | asc_histo_a_2025,75
+Q19,photo,texte,tech_portes_01,pa_photo_boite_cmd p.1,Q19.jpg,0,9,9,0,pa_manuel_pg01,2,pa_manuel_pg01 | pa_manuel_pa01 | pa_manuel_scanne | pa_proc_reglage_capteurs | pa_proc_degagement,68
+Q20,photo,texte,tech_portes_01,pa_photo_voyant p.1,Q20.jpg,0,1,1,1,pa_photo_voyant,1,pa_photo_voyant | pa_manuel_pa01 | pa_manuel_pg01 | pa_codes_defaut | pa_manuel_scanne,78
+Q01,contradictoire,hybride,resp_maintenance,asc_manuel_a_v2 p.4,,0,1,1,1,asc_manuel_a_v2,4,asc_manuel_a_v2 | asc_manuel_a | asc_manuel_mc | asc_manuel_a_v2 | asc_manuel_a,8467
+Q02,contradictoire,hybride,resp_maintenance,pa_note_internet p.1,,0,1,1,1,pa_note_internet,1,pa_note_internet | pa_histo_pa01 | pa_manuel_pa01 | pa_proc_reglage_capteurs | pa_proc_entretien,183
+Q03,ambigue,hybride,resp_maintenance,asc_codes_defaut p.2 | pa_codes_defaut p.2,,0,1,1,1,asc_codes_defaut,2,asc_codes_defaut | pa_codes_defaut | asc_proc_consignation | pa_codes_defaut | asc_codes_defaut,143
+Q04,ambigue,hybride,resp_maintenance,pa_codes_defaut p.2,,0,1,1,1,pa_codes_defaut,2,pa_codes_defaut | asc_codes_defaut | asc_codes_defaut | asc_manuel_a | asc_manuel_a_v2,154
+Q05,texte,hybride,tech_asc_01,asc_proc_consignation p.2,,0,1,1,1,asc_proc_consignation,2,asc_proc_consignation | asc_manuel_a_v2 | asc_proc_consignation | asc_manuel_a | asc_manuel_mc,183
+Q06,texte,hybride,tech_asc_01,asc_proc_deblocage p.2,,0,1,1,1,asc_proc_deblocage,2,asc_proc_deblocage | asc_proc_deblocage | asc_proc_deblocage | asc_proc_deblocage | asc_proc_consignation,156
+Q07,texte,hybride,tech_asc_01,asc_manuel_mc p.2,,0,2,1,1,asc_manuel_mc,3,asc_manuel_mc | asc_manuel_mc | asc_manuel_mc | asc_manuel_mc | asc_manuel_mc,203
+Q08,texte,hybride,tech_asc_01,asc_manuel_en p.2,,0,1,1,1,asc_manuel_en,2,asc_manuel_en | asc_fiche_secu_elec | asc_schema_armoire | asc_photo_armoire | asc_codes_defaut,134
+Q09,texte,hybride,tech_asc_01,asc_manuel_a p.6 | asc_manuel_a_v2 p.6,,0,2,2,1,asc_manuel_mc,6,asc_manuel_mc | asc_manuel_a_v2 | asc_manuel_a | asc_manuel_a | asc_manuel_a_v2,139
+Q10,texte,hybride,tech_asc_01,asc_fiche_secu_elec p.2,,0,1,1,1,asc_fiche_secu_elec,2,asc_fiche_secu_elec | asc_fiche_secu_elec | asc_fiche_secu_elec | asc_fiche_secu_elec | asc_fiche_secu_cuvette,120
+Q11,texte,hybride,tech_portes_01,pa_proc_degagement p.2,,0,1,1,1,pa_proc_degagement,2,pa_proc_degagement | pa_manuel_pa01 | pa_manuel_pg01 | pa_proc_degagement | pa_proc_degagement,122
+Q12,texte,hybride,tech_portes_01,pa_manuel_scanne p.2,,0,2,2,1,pa_manuel_pa01,2,pa_manuel_pa01 | pa_manuel_scanne | pa_photo_voyant | pa_manuel_scanne | pa_manuel_pg01,205
+Q13,texte,hybride,tech_portes_01,pa_proc_reglage_capteurs p.2,,0,2,1,1,pa_proc_reglage_capteurs,1,pa_proc_reglage_capteurs | pa_proc_reglage_capteurs | pa_codes_defaut | pa_proc_reglage_capteurs | pa_proc_reglage_capteurs,202
+Q14,texte,hybride,tech_asc_01,asc_histo_a_2025 p.2,,0,1,1,1,asc_histo_a_2025,2,asc_histo_a_2025 | asc_histo_a_2025 | asc_histo_b_2025 | asc_histo_b_2025 | asc_proc_consignation,178
+Q15,texte,hybride,tech_asc_01,asc_proc_scannee p.2,,0,5,5,1,asc_manuel_a,4,asc_manuel_a | asc_manuel_a_v2 | asc_manuel_mc | asc_fiche_secu_elec | asc_proc_scannee,187
+Q16,photo,hybride,tech_asc_01,asc_photo_boite_cabine p.1,Q16.jpg,0,1,1,1,asc_photo_boite_cabine,1,asc_photo_boite_cabine | asc_photo_armoire | asc_schema_armoire | asc_manuel_a_v2 | asc_manuel_a,608
+Q17,photo,hybride,tech_asc_01,asc_photo_armoire p.1,Q17.jpg,0,1,1,1,asc_photo_armoire,1,asc_photo_armoire | asc_schema_armoire | asc_photo_boite_cabine | asc_proc_consignation | asc_fiche_secu_elec,357
+Q18,photo,hybride,tech_asc_01,asc_photo_plaque p.1,Q18.jpg,0,1,1,1,asc_photo_plaque,1,asc_photo_plaque | asc_photo_armoire | asc_schema_armoire | asc_manuel_mc | asc_manuel_a_v2,319
+Q19,photo,hybride,tech_portes_01,pa_photo_boite_cmd p.1,Q19.jpg,0,1,1,1,pa_photo_boite_cmd,1,pa_photo_boite_cmd | pa_schema_moteur | pa_photo_voyant | pa_manuel_pg01 | pa_manuel_pa01,286
+Q20,photo,hybride,tech_portes_01,pa_photo_voyant p.1,Q20.jpg,0,1,1,1,pa_photo_voyant,1,pa_photo_voyant | pa_manuel_pa01 | pa_manuel_pg01 | pa_codes_defaut | pa_manuel_scanne,333

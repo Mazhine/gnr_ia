@@ -67,8 +67,8 @@ Ces choix conditionnent tout le reste. Valeurs par défaut proposées, avec le r
 | Matériel d'inférence | RTX 5060 Laptop, **8 Go** — Qwen3-VL-4B-Instruct en 4 bits | Qwen2.5-VL-3B quantifié ; endpoint hébergé en dernier recours (§2.1) |
 | Serveur d'inférence | PyTorch build CUDA 12.8+ et `qwen-vl-utils`, `max_pixels` plafonné | llama.cpp / GGUF si la quantification 4 bits est instable sur Blackwell |
 | Embeddings texte | BGE-M3 (dense + sparse) | `multilingual-e5-large` si BGE-M3 pose problème |
-| Embeddings image | `jina-clip-v2` (multilingue) | SigLIP2 + traduction des requêtes |
-| OCR | Tesseract `fra` (baseline), escalade PaddleOCR/surya si layout complexe | — |
+| Embeddings image | SigLIP 2 base (benchmark L2, voir ADR 0004) | `jina-clip-v2` ecarte : incompatible avec `transformers` 5.x |
+| OCR | EasyOCR `fr` + `en` (benchmark L2, CER 7,1 %) | RapidOCR PP-OCRv4 ecarte : CER 14,5 % |
 | Vector DB | Qdrant (filtrage par payload avant recherche) | — |
 | Métadonnées / tickets | PostgreSQL | SQLite pour le prototype si Docker pose problème |
 | Fichiers | MinIO | système de fichiers local, même arborescence |
@@ -240,6 +240,12 @@ jamais saisis à la main dans deux fichiers.
 
 ### Phase 2 — Ingestion bronze → silver *(4–5 j)*
 
+> **État au 28 novembre 2026 — livré (livrable 2).** 40 documents, 100 pages,
+> 245 éléments, OCR EasyOCR sur 11 pages, 17 figures archivées dans MinIO. Le
+> format d'identifiant retenu est `{doc}__p{page}__t{n}` et les collections
+> s'appellent `maintidoc_texte` / `maintidoc_images` ; l'écart avec le plan
+> initial est documenté dans le rapport du livrable 2.
+
 **Objectif** : transformer le corpus en un jeu de données **interrogeable, auditable, ligné**.
 
 **Travaux**
@@ -274,13 +280,19 @@ correctement extraits sur un échantillon de 10 documents vérifiés à la main.
 
 ### Phase 3 — Indexation & recherche + harnais d'évaluation *(4–5 j)*
 
+> **État au 28 novembre 2026 — livré (livrable 2).** 20 questions, deux
+> configurations, Recall@5 1,00 et MRR@10 0,86 en hybride. Le harnais est
+> `scripts/evaluer_recherche.py` ; les questions sont dans
+> `eval/questions_test.csv`. Le jeu de 80 requêtes prévu ici a été réduit à 20,
+> conformément au minimum du livrable 2.
+
 **Objectif** : prouver, **chiffres en main**, que la recherche trouve la bonne page — avant
 d'ajouter un LLM.
 
 **Travaux**
 - Embeddings **BGE-M3** sur les éléments texte (dense + sparse), par lots, cache par hash de
   contenu → ré-indexation incrémentale.
-- Embeddings **image** (`jina-clip-v2`) sur figures et photos ; en complément, indexation des
+- Embeddings **image** (`SigLIP 2 base`, retenu par benchmark) sur figures et photos ; en complément, indexation des
   **légendes et descriptions** dans la collection texte (la fusion a besoin des deux).
 - Qdrant : deux collections `text_elements` / `image_elements`, vecteurs nommés, payload
   `access_groups`, `family`, `equipment_ids`, `doc_id`, `version`, `page`, `type`.

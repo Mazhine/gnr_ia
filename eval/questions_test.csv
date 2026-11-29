@@ -1,0 +1,21 @@
+question_id,question,photo,utilisateur,elements_attendus,type_question
+Q01,Quel seuil de déclaration du défaut 33 retient la version 2.0 du manuel ASC-A-01 ?,,resp_maintenance,asc_manuel_a_v2 p.4,contradictoire
+Q02,Quelle temporisation de fermeture faut-il appliquer aux portes PA-01 et PA-02 depuis la note du 15 septembre 2025 ?,,resp_maintenance,pa_note_internet p.1,contradictoire
+Q03,"Que signifie le code 71 sur un ascenseur Verticalis, et le code 71 d'une porte Portalis désigne-t-il le même organe ?",,resp_maintenance,asc_codes_defaut p.2 | pa_codes_defaut p.2,ambigue
+Q04,"Sur une porte Portalis, le code 51 désigne-t-il un défaut de verrouillage comme sur un ascenseur Verticalis ?",,resp_maintenance,pa_codes_defaut p.2,ambigue
+Q05,Combien de temps faut-il attendre avant de vérifier l'absence de tension résiduelle après l'ouverture du sectionneur ?,,tech_asc_01,asc_proc_consignation p.2,texte
+Q06,Quel écart maximal entre la cabine et le palier permet un déverrouillage à la clé triangle lors d'un déblocage ?,,tech_asc_01,asc_proc_deblocage p.2,texte
+Q07,Quelle est la charge nominale du monte-charge MC-01 ?,,tech_asc_01,asc_manuel_mc p.2,texte
+Q08,À quoi correspond la borne X1-3 sur le bornier principal de l'armoire Verticalis ?,,tech_asc_01,asc_manuel_en p.2,texte
+Q09,À quelle périodicité doit être réalisé l'essai du parachute ?,,tech_asc_01,asc_manuel_a p.6 | asc_manuel_a_v2 p.6,texte
+Q10,Quelles mesures de prévention sont prévues avant une intervention électrique en armoire ?,,tech_asc_01,asc_fiche_secu_elec p.2,texte
+Q11,Quelle procédure permet de dégager un vantail bloqué sans endommager la courroie ni le rail ?,,tech_portes_01,pa_proc_degagement p.2,texte
+Q12,Quel est le temps d'ouverture indiqué pour la porte PA-02 dans le manuel numérisé ?,,tech_portes_01,pa_manuel_scanne p.2,texte
+Q13,Quelle habilitation électrique est exigée pour régler les capteurs de présence d'une porte Portalis ?,,tech_portes_01,pa_proc_reglage_capteurs p.2,texte
+Q14,Quelle intervention a été enregistrée sur l'ascenseur ASC-A-01 le 14 janvier 2025 ?,,tech_asc_01,asc_histo_a_2025 p.2,texte
+Q15,Quelles vérifications faut-il faire avant une remise en service après une intervention en gaine ?,,tech_asc_01,asc_proc_scannee p.2,texte
+Q16,Quel organe de commande est photographié avec un voyant orange allumé ?,eval/photos/Q16.jpg,tech_asc_01,asc_photo_boite_cabine p.1,photo
+Q17,Quelle rangée de voyants est visible dans l'armoire de commande ?,eval/photos/Q17.jpg,tech_asc_01,asc_photo_armoire p.1,photo
+Q18,Quelle plaque signalétique est photographiée et pourquoi est-elle inexploitable ?,eval/photos/Q18.jpg,tech_asc_01,asc_photo_plaque p.1,photo
+Q19,Quelle boîte de commande de porte automatique est montrée sur la photo ?,eval/photos/Q19.jpg,tech_portes_01,pa_photo_boite_cmd p.1,photo
+Q20,Sur quelle porte le voyant de défaut orange est-il photographié ?,eval/photos/Q20.jpg,tech_portes_01,pa_photo_voyant p.1,photo

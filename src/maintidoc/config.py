@@ -35,8 +35,15 @@ class Settings(BaseSettings):
     home: Path = Path(user_data_dir("maintidoc", appauthor=False))
 
     qdrant_url: str = "http://localhost:6333"
+    # Valeurs de developpement local, identiques au compose fourni. Elles sont
+    # surchargeables par MAINTIDOC_POSTGRES_DSN et ne valent que sur cette
+    # machine : aucun secret reel n'est versionne.
     postgres_dsn: str = "postgresql://maintidoc:maintidoc@localhost:5432/maintidoc"
     mlflow_url: str = "http://localhost:5000"
+    minio_endpoint: str = "http://localhost:9000"
+    minio_acces: str = "maintidoc"
+    minio_secret: str = "maintidoc123"
+    minio_bucket: str = "maintidoc"
 
     @property
     def data_dir(self) -> Path:

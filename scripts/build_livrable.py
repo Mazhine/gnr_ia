@@ -47,7 +47,9 @@ def lien_github(explicite: str | None) -> str:
         return explicite.strip()
     resultat = subprocess.run(
         ["git", "remote", "get-url", "origin"],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if resultat.returncode != 0 or not resultat.stdout.strip():
         raise SystemExit(
@@ -67,8 +69,9 @@ def copier_corpus(racine: Path, destination: Path) -> int:
     shutil.copy2(racine / "corpus" / "inventaire.csv", destination / "inventaire.csv")
     shutil.copy2(racine / "corpus" / "prompts_corpus.md", destination / "prompts_corpus.md")
     for famille in ("famille_1", "famille_2"):
-        shutil.copytree(racine / "corpus" / "documents" / famille,
-                        destination / "documents" / famille)
+        shutil.copytree(
+            racine / "corpus" / "documents" / famille, destination / "documents" / famille
+        )
     shutil.copytree(racine / "corpus" / "images", destination / "images")
     return sum(1 for _ in destination.rglob("*") if _.is_file())
 
@@ -82,8 +85,7 @@ def construire(racine: Path, sortie: Path, url: str) -> tuple[Path, int]:
         dossier = Path(temporaire) / RACINE
         dossier.mkdir()
         shutil.copy2(rapport, dossier / RAPPORT)
-        shutil.copy2(racine / "docs" / "livrable-1" / "README_livrable.md",
-                     dossier / "README.md")
+        shutil.copy2(racine / "docs" / "livrable-1" / "README_livrable.md", dossier / "README.md")
         (dossier / LIEN).write_text(url + "\n", encoding="utf-8")
         fichiers = copier_corpus(racine, dossier / CORPUS)
 
@@ -127,7 +129,8 @@ def verifier(archive: Path, racine: Path) -> list[str]:
         lignes = [ligne for ligne in inventaire.splitlines()[1:] if ligne.strip()]
         identifiants = {ligne.split(",")[0] for ligne in lignes}
         fichiers_corpus = {
-            Path(nom).stem for nom in noms
+            Path(nom).stem
+            for nom in noms
             if not nom.endswith("/")
             and (
                 (nom.startswith(f"{RACINE}/{CORPUS}/") and "/documents/" in nom)
@@ -138,18 +141,25 @@ def verifier(archive: Path, racine: Path) -> list[str]:
         if ecarts:
             raise SystemExit("Inventaire et fichiers divergent : " + ", ".join(sorted(ecarts)))
 
-    return [f"{len(noms)} entrees", f"{len(lignes)} documents inventaries",
-            f"{archive.stat().st_size / 1024 / 1024:.1f} Mio"]
+    return [
+        f"{len(noms)} entrees",
+        f"{len(lignes)} documents inventaries",
+        f"{archive.stat().st_size / 1024 / 1024:.1f} Mio",
+    ]
 
 
 def main() -> int:
     parseur = argparse.ArgumentParser(description="Assemble le ZIP du livrable 1")
-    parseur.add_argument("--url", default=None, help="URL du depot, si le remonte git ne suffit pas")
+    parseur.add_argument(
+        "--url", default=None, help="URL du depot, si le remonte git ne suffit pas"
+    )
     parseur.add_argument("--sortie", default=None, help="chemin du ZIP produit")
     options = parseur.parse_args()
 
     racine = Path(__file__).resolve().parent.parent
-    sortie = Path(options.sortie) if options.sortie else racine / "docs" / "livrable-1" / f"{RACINE}.zip"
+    sortie = (
+        Path(options.sortie) if options.sortie else racine / "docs" / "livrable-1" / f"{RACINE}.zip"
+    )
     url = lien_github(options.url)
     archive, _ = construire(racine, sortie, url)
     for ligne in verifier(archive, racine):

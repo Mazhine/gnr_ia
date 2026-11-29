@@ -56,7 +56,9 @@ def check_torch() -> list[Check]:
     checks = [Check("PyTorch", "ok", f"{torch.__version__} (CUDA {torch.version.cuda})")]
 
     if not torch.cuda.is_available():
-        hint = "build CPU installe" if torch.version.cuda is None else "pilote ou carte non detectee"
+        hint = (
+            "build CPU installe" if torch.version.cuda is None else "pilote ou carte non detectee"
+        )
         checks.append(Check("CUDA", "fail", f"indisponible - {hint}"))
         return checks
 
@@ -84,7 +86,11 @@ def check_torch() -> list[Check]:
 
     bf16 = torch.cuda.is_bf16_supported()
     checks.append(
-        Check("bfloat16", "ok" if bf16 else "warn", "supporte" if bf16 else "non supporte, float16 en repli")
+        Check(
+            "bfloat16",
+            "ok" if bf16 else "warn",
+            "supporte" if bf16 else "non supporte, float16 en repli",
+        )
     )
     return checks
 

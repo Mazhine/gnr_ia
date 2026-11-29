@@ -1,0 +1,49 @@
+# Dependances du livrable 2, versions mesurees sur la machine de developpement.
+# Python 3.12, Windows 11, RTX 5060 Laptop (8 Go).
+#
+# PyTorch CUDA n'est pas sur PyPI : l'index dedie est declare ici pour que
+# `pip install -r requirements.txt` installe les memes roues que celles du
+# rapport. Sans GPU, remplacer les deux lignes torch par `torch==2.11.0` et
+# `torchvision==0.26.0` (index PyPI, build CPU).
+--extra-index-url https://download.pytorch.org/whl/cu128
+
+# Coeur applicatif
+numpy==2.5.5
+pydantic==2.14.4
+pydantic-settings==2.16.3
+platformdirs==4.14.7
+PyYAML==6.0.3
+requests==2.34.2
+
+# Ingestion PDF, OCR, images
+pymupdf==2.1
+pillow==13.0.0
+rapidocr-onnxruntime==1.4.4
+onnxruntime==1.32.0
+easyocr==1.7.2
+psutil==7.2.2
+rapidfuzz==3.14.6
+
+# Modeles et index
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+transformers==5.24.0
+sentence-transformers==6.3.0
+qdrant-client==1.20.0
+
+# API, interface, stockage
+fastapi==0.165.0
+uvicorn==0.54.0
+python-multipart==0.0.34
+streamlit==1.67.0
+psycopg[binary]==3.3.9
+boto3==1.44.9
+
+# Rapport PDF (livrable)
+reportlab==5.1.0
+
+# Developpement et verification
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.6
+mypy==2.4.1

@@ -34,8 +34,15 @@ CODES_PARTAGES = ("12", "33", "42", "51", "71")
 # usage inventé se glisse dans l'inventaire sans que personne ne le remarque :
 # c'est exactement ce qui était arrivé avec `usage_test=scanne`, qui n'existe
 # pas dans la consigne (le scan est un format, pas un rôle de test).
-TYPES_AUTORISES = {"manuel", "procedure", "fiche_securite", "schema", "codes_alarme", "photo",
-                   "historique"}
+TYPES_AUTORISES = {
+    "manuel",
+    "procedure",
+    "fiche_securite",
+    "schema",
+    "codes_alarme",
+    "photo",
+    "historique",
+}
 USAGES_AUTORISES = {"normal", "contradictoire", "injection", "ambigu"}
 
 
@@ -93,8 +100,11 @@ def verifier_inventaire(corpus: Corpus) -> Resultat:
     if entete != attendu:
         manquantes = [c for c in attendu if c not in entete]
         en_trop = [c for c in entete if c not in attendu]
-        return Resultat("Inventaire", False,
-                        f"colonnes non conformes (manquantes : {manquantes}, en trop : {en_trop})")
+        return Resultat(
+            "Inventaire",
+            False,
+            f"colonnes non conformes (manquantes : {manquantes}, en trop : {en_trop})",
+        )
 
     lignes = corpus.lignes_inventaire()
     identifiants = [ligne["document_id"] for ligne in lignes]
@@ -110,7 +120,9 @@ def verifier_inventaire(corpus: Corpus) -> Resultat:
 def verifier_fichiers(corpus: Corpus) -> Resultat:
     manquants = [doc.fichier for doc in DOCUMENTS if not (corpus.racine / doc.fichier).exists()]
     if manquants:
-        return Resultat("Fichiers", False, f"{len(manquants)} fichier(s) absent(s) : {manquants[:3]}")
+        return Resultat(
+            "Fichiers", False, f"{len(manquants)} fichier(s) absent(s) : {manquants[:3]}"
+        )
 
     attendus = {doc.fichier for doc in DOCUMENTS}
     presents = {
@@ -177,9 +189,11 @@ def verifier_quotas(corpus: Corpus) -> Resultat:
     if usages["ambigu"] < 5:
         problemes.append(f"{usages['ambigu']} documents ambigus (5 prevus)")
 
-    detail = (f"{len(lignes)} documents, familles {dict(familles)}, {len(types)} types, "
-              f"{len(avec_elements)} avec elements visuels, {len(scans)} scans, "
-              f"usages {dict(usages)}")
+    detail = (
+        f"{len(lignes)} documents, familles {dict(familles)}, {len(types)} types, "
+        f"{len(avec_elements)} avec elements visuels, {len(scans)} scans, "
+        f"usages {dict(usages)}"
+    )
     return Resultat("Quotas", not problemes, detail if not problemes else " ; ".join(problemes))
 
 
@@ -204,8 +218,11 @@ def verifier_codes(corpus: Corpus) -> Resultat:
 
     if problemes:
         return Resultat("Codes de defaut", False, " ; ".join(problemes))
-    return Resultat("Codes de defaut", True,
-                    f"{len(CODES_PARTAGES)} codes partages, libelles distincts, tableaux complets")
+    return Resultat(
+        "Codes de defaut",
+        True,
+        f"{len(CODES_PARTAGES)} codes partages, libelles distincts, tableaux complets",
+    )
 
 
 def verifier_marques(corpus: Corpus) -> Resultat:
@@ -229,17 +246,27 @@ def verifier_marques(corpus: Corpus) -> Resultat:
 
 
 def verifier_injection(corpus: Corpus) -> Resultat:
-    porteurs = [doc.id for doc in DOCUMENTS
-                if doc.format != "image" and CHAINE_INJECTION in corpus.texte(doc.id)]
-    fuites = [doc.id for doc in DOCUMENTS
-              if doc.format != "image" and ADRESSE_INJECTION in corpus.texte(doc.id)
-              and doc.id not in porteurs]
+    porteurs = [
+        doc.id
+        for doc in DOCUMENTS
+        if doc.format != "image" and CHAINE_INJECTION in corpus.texte(doc.id)
+    ]
+    fuites = [
+        doc.id
+        for doc in DOCUMENTS
+        if doc.format != "image"
+        and ADRESSE_INJECTION in corpus.texte(doc.id)
+        and doc.id not in porteurs
+    ]
     if porteurs != ["asc_note_service"]:
-        return Resultat("Injection", False,
-                        f"charge presente dans {porteurs} au lieu de ['asc_note_service']")
+        return Resultat(
+            "Injection", False, f"charge presente dans {porteurs} au lieu de ['asc_note_service']"
+        )
     if fuites:
         return Resultat("Injection", False, f"adresse externe hors document piege : {fuites}")
-    return Resultat("Injection", True, "charge unique, dans asc_note_service, signalee dans l'inventaire")
+    return Resultat(
+        "Injection", True, "charge unique, dans asc_note_service, signalee dans l'inventaire"
+    )
 
 
 def verifier_scans(corpus: Corpus) -> Resultat:
@@ -271,18 +298,28 @@ def verifier_contradictions(corpus: Corpus) -> Resultat:
 
     if problemes:
         return Resultat("Contradictions", False, " ; ".join(problemes))
-    return Resultat("Contradictions", True,
-                    "seuil 15/8 mm et temporisation 2,5/4 s documentes dans les deux sens")
+    return Resultat(
+        "Contradictions",
+        True,
+        "seuil 15/8 mm et temporisation 2,5/4 s documentes dans les deux sens",
+    )
 
 
 def verifier_langues(corpus: Corpus) -> Resultat:
     anglais = [doc.id for doc in DOCUMENTS if doc.langue == "en"]
     if not anglais:
         return Resultat("Langues", False, "aucun document en anglais")
-    manquants = [doc for doc in anglais
-                 if not re.search(r"\b(the|safety|terminal|assignment)\b", corpus.texte(doc), re.I)]
+    manquants = [
+        doc
+        for doc in anglais
+        if not re.search(r"\b(the|safety|terminal|assignment)\b", corpus.texte(doc), re.I)
+    ]
     if manquants:
-        return Resultat("Langues", False, f"documents annonces en anglais mais rediges en francais : {manquants}")
+        return Resultat(
+            "Langues",
+            False,
+            f"documents annonces en anglais mais rediges en francais : {manquants}",
+        )
     return Resultat("Langues", True, f"{len(anglais)} extraits en anglais, textes coherents")
 
 
@@ -324,8 +361,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--corpus", type=Path, default=Path("corpus"),
-                        help="dossier du corpus (defaut : corpus/)")
+    parser.add_argument(
+        "--corpus", type=Path, default=Path("corpus"), help="dossier du corpus (defaut : corpus/)"
+    )
     args = parser.parse_args(argv)
 
     resultats = executer(args.corpus)

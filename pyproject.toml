@@ -72,6 +72,33 @@ module = ["reportlab", "reportlab.*", "pymupdf", "PIL", "PIL.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 
+# Bibliotheques d'inference et clients externes : pas de stubs, et leurs types
+# changent d'une version mineure a l'autre. Les isoler evite de couvrir le code
+# projet de `type: ignore` qui masqueraient de vraies erreurs.
+[[tool.mypy.overrides]]
+module = [
+    "sentence_transformers",
+    "sentence_transformers.*",
+    "transformers",
+    "transformers.*",
+    "qdrant_client",
+    "qdrant_client.*",
+    "yaml",
+    "psutil",
+    "rapidocr_onnxruntime",
+    "easyocr",
+    "streamlit",
+    "requests",
+    "rapidfuzz",
+    "rapidfuzz.*",
+    "boto3",
+    "boto3.*",
+    "botocore",
+    "botocore.*",
+]
+ignore_missing_imports = true
+follow_imports = "skip"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
