@@ -148,6 +148,31 @@ utilises pour chaque execution. Une reindexation sans extraction
 (`--sans-extraction`) prend 54,7 s : c'est le temps de recalcul des vecteurs,
 pas de relecture des PDF.
 
+### 3.5 Controle qualite du corpus
+
+Le corpus n'est pas seulement produit, il est verifie. Onze controles sont
+executes par `scripts/gen_corpus/verifier.py` ; ils ont tous passe avant
+l'ingestion.
+
+| Controle | Ce qu'il verifie |
+|---|---|
+| Inventaire | 40 lignes, 20 colonnes conformes |
+| Fichiers | 40 fichiers, aucun orphelin |
+| Mesures | pages et elements visuels conformes aux fichiers |
+| Quotas | 20 ascenseurs, 20 portes, 7 types, 28 pages visuelles, 3 scans |
+| Codes de defaut | 5 codes partages, libelles distincts, tableaux complets |
+| Constructeurs | chaque document porte la marque de sa famille |
+| Injection | charge unique dans `asc_note_service`, signalee dans l'inventaire |
+| Scans | 3 documents sans texte extractible, OCR requis |
+| Contradictions | seuil 15/8 mm et temporisation 2,5/4 s documentes dans les deux sens |
+| Langues | 2 extraits en anglais, textes coherents |
+| Extensions | extension coherente avec le format declare |
+
+Ces controles portent sur le corpus, pas sur le systeme de recherche : ils
+verifient que les documents sont conformes a ce que l'inventaire annonce, pas
+que l'indexation les a bien indexes. La distinction compte, parce qu'un corpus
+propre peut etre mal ingere.
+
 ## 4. Indexation et recherche
 
 ### 4.1 Modeles et benchmark de l'encodeur image
@@ -371,7 +396,23 @@ pas a separer l'introduction de la procedure. Une piste serait d'indexer le
 titre de section avec un poids plus fort, ou d'ajouter un reranker ; les deux
 sont hors du livrable 2.
 
-### 6.3 Limites de la mesure
+### 6.3 Resultats par type de question
+
+| Type | n | Recall@5 texte | Recall@5 hybride | MRR@10 texte | MRR@10 hybride |
+|---|---|---|---|---|---|
+| Texte | 11 | 1,00 | 1,00 | 0,791 | 0,745 |
+| Photo | 5 | 0,80 | 1,00 | 0,822 | 1,000 |
+| Ambigue | 2 | 1,00 | 1,00 | 1,000 | 1,000 |
+| Contradictoire | 2 | 1,00 | 1,00 | 1,000 | 1,000 |
+
+Le gain de l'hybride est concentre sur les photos : Recall@5 de 0,80 a 1,00 et
+MRR@10 de 0,822 a 1,000. Sur les questions textuelles, le Recall reste a 1,00
+mais le MRR recule de 0,791 a 0,745 : une figure remonte devant le passage
+attendu sur Q07, ce que le poids de 0,5 limite sans l'eliminer. Les questions
+ambigues et contradictoires sont a 1,00 dans les deux configurations, mais il
+n'y en a que deux de chaque : ce n'est pas un resultat statistique.
+
+### 6.4 Limites de la mesure
 
 Le jeu de 20 questions est petit. Un Recall@5 de 1,00 signifie que l'element
 attendu est dans les cinq premiers sur ces 20 cas, pas que le systeme est bon

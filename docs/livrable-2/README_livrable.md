@@ -22,7 +22,7 @@ securite ni un technicien habilite.
 
 ```
 L2_MaintiDoc_CHATER/
-├── Rapport.pdf                                  rapport, 8 pages hors annexes
+├── Rapport.pdf                                  rapport, 9 pages hors annexes
 ├── Veille.pdf                                   veille technique, 4 pages
 ├── LienGitHub.txt                               URL du depot et du tag v0.2-L2
 ├── README.md                                    ce fichier
