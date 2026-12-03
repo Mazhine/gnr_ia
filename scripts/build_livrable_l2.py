@@ -46,6 +46,7 @@ import pymupdf
 EQUIPE = "CHATER"
 RACINE = f"L2_MaintiDoc_{EQUIPE}"
 RESULTATS = f"{RACINE}_Resultats"
+TAG = "v0.2-L2"
 
 RAPPORT = "Rapport.pdf"
 VEILLE = "Veille.pdf"
@@ -121,7 +122,9 @@ def construire(racine: Path, sortie: Path, url: str) -> Path:
         dossier.mkdir()
         for nom, chemin in sources.items():
             shutil.copy2(chemin, dossier / nom)
-        (dossier / LIEN).write_text(url + "\n", encoding="utf-8")
+        (dossier / LIEN).write_text(
+            f"{url}\nTag {TAG} : {url}/tree/{TAG}\n", encoding="utf-8"
+        )
 
         resultats = dossier / RESULTATS
         resultats.mkdir()
@@ -180,6 +183,10 @@ def verifier(archive: Path) -> list[str]:
             )
         if dossiers != DOSSIERS_ATTENDUS:
             raise SystemExit("Dossiers inattendus : " + ", ".join(sorted(dossiers)))
+
+        lien = flux.read(f"{RACINE}/{LIEN}").decode("utf-8")
+        if TAG not in lien or "https://github.com/" not in lien:
+            raise SystemExit(f"LienGitHub.txt ne cite pas le tag {TAG} : {lien!r}")
 
         with flux.open(f"{RACINE}/{RAPPORT}") as brut:
             rapport = pymupdf.open(stream=brut.read(), filetype="pdf")

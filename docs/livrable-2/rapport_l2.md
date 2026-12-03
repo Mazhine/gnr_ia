@@ -58,10 +58,15 @@ preference. Le tableau ci-dessous fixe les versions.
 
 Deux ecarts sont documentes. Le premier est le miroir MinIO : les images
 officielles ne sont plus tirables publiquement, le compose utilise donc un
-miroir communautaire epingle, commente dans le fichier. Le second est le sparse
-calcule par un BM25 maison plutot que par FlagEmbedding, dont la version
-disponible entre en conflit avec `transformers` 5.x ; le modele dense reste
-BGE-M3, seul le calcul du sparse change.
+miroir communautaire epingle, commente dans le fichier. Ce n'est pas un autre
+outil : le miroir republie le meme binaire MinIO, seul le registre change, et
+il n'y a donc pas de benchmark a produire pour ce point. Le second est le
+sparse calcule par un BM25 maison plutot que par FlagEmbedding, dont la version
+disponible entre en conflit avec `transformers` 5.x. Aucun outil impose n'est
+remplace : BGE-M3 reste l'encodeur texte, seul le calcul du canal sparse change,
+et l'ecart est mesure par l'evaluation du retrieval. Faute de pouvoir charger
+FlagEmbedding dans cet environnement, aucun benchmark comparatif de sparse n'a
+pu etre mene ; c'est une limite, pas une mesure.
 
 ## 3. Ingestion
 

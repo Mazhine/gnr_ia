@@ -24,7 +24,7 @@ securite ni un technicien habilite.
 L2_MaintiDoc_CHATER/
 ├── Rapport.pdf                                  rapport, 8 pages hors annexes
 ├── Veille.pdf                                   veille technique, 4 pages
-├── LienGitHub.txt                               URL du depot
+├── LienGitHub.txt                               URL du depot et du tag v0.2-L2
 ├── README.md                                    ce fichier
 └── L2_MaintiDoc_CHATER_Resultats/
     ├── questions_test.csv                       les 20 questions du jeu de test
@@ -82,7 +82,8 @@ la veille.
 
 ## Reproduction
 
-Le depot public est indique dans `LienGitHub.txt`. Depuis la racine :
+Le depot public est indique dans `LienGitHub.txt` ; la version livree porte le
+tag `v0.2-L2`. Depuis la racine :
 
 ```powershell
 .\tasks.ps1 infra-up     # Qdrant, PostgreSQL, MinIO, MLflow

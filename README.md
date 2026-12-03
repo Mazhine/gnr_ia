@@ -177,7 +177,8 @@ tests/           tests unitaires et tests d'acces sur index reel
 
 Le livrable 1 (cadrage, corpus et architecture) est dans
 `docs/livrable-1/`. Le livrable 2 (code, evaluation, veille, rapport) est dans
-`docs/livrable-2/` et son archive est `L2_MaintiDoc_CHATER.zip`.
+`docs/livrable-2/` et son archive est `L2_MaintiDoc_CHATER.zip`. Le depot
+porte le tag `v0.2-L2`, qui correspond a la version remise.
 
 Les artefacts lourds (environnement virtuel, modeles, index, corpus extrait)
 vivent dans `%LOCALAPPDATA%\maintidoc` et ne sont pas versionnes. Le depot est
