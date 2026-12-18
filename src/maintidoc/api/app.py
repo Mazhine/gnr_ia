@@ -13,7 +13,10 @@ LangGraph, via le serveur MCP.
 from __future__ import annotations
 
 import json
+import logging
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +50,8 @@ from maintidoc.mcp_serveur.jetons import JetonInvalide
 from maintidoc.mcp_serveur.service import ValeurInvalide
 from maintidoc.recherche.rechercheur import Rechercheur
 
+JOURNAL = logging.getLogger(__name__)
+
 
 class DecisionApprobation(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -67,6 +72,30 @@ def creer_app(
     annuaire = annuaire or AnnuaireUtilisateurs()
     dossier_extraction = parametres.data_dir / "extraction"
 
+    @asynccontextmanager
+    async def cycle_de_vie(_application: FastAPI) -> AsyncIterator[None]:
+        """Préchauffe l'index, les encodeurs et le moteur au démarrage.
+
+        Le chargement des poids prend des dizaines de secondes ; imputé à la
+        première demande, il la ferait refuser pour dépassement du budget de
+        60 s. Seul le serveur réel est préchauffé (rien n'est injecté par les
+        tests). Un échec est journalisé et laissé à la première demande.
+        """
+        if app.state.rechercheur is None and app.state.agent is None:
+            try:
+                rechercheur_charge = moteur()
+                agent()
+                precharger = getattr(rechercheur_charge, "precharger", None)
+                if callable(precharger):
+                    precharger()
+                generateur = getattr(app.state.agent, "generateur", None)
+                demarrer = getattr(getattr(generateur, "modele", None), "demarrer", None)
+                if callable(demarrer):
+                    demarrer()
+            except Exception:
+                JOURNAL.warning("préchauffage impossible", exc_info=True)
+        yield
+
     app = FastAPI(
         title="MaintiDoc — assistant documentaire de maintenance",
         version="0.3.0",
@@ -74,6 +103,7 @@ def creer_app(
             "Recherche multimodale, réponse sourcée et vérifiée, historique MCP, "
             "et création de ticket soumise à approbation humaine."
         ),
+        lifespan=cycle_de_vie,
     )
     app.add_middleware(
         CORSMiddleware,

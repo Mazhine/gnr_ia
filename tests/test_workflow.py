@@ -53,7 +53,12 @@ class ModeleFactice:
         max_new_tokens: int = 400,
     ) -> str:
         self.appels.append(
-            {"systeme": systeme[:60], "utilisateur": utilisateur[:200], "images": images}
+            {
+                "systeme": systeme[:60],
+                "utilisateur": utilisateur[:200],
+                "utilisateur_complet": utilisateur,
+                "images": images,
+            }
         )
         if "verificateur de citations" in systeme:
             return json.dumps({"verdict": "supported", "justification": "le passage nomme le défaut 51"})
@@ -261,7 +266,7 @@ def test_reponse_sourcee_sans_ticket(contexte: Contexte) -> None:
     assert etat["reponse"]["citations"][0]["element_id"] == "doc__p2__t1"
     assert etat["ticket"] is None
     assert etat["modele"] == "modele-factice"
-    assert etat["version_prompt"] == "answer_v1"
+    assert etat["version_prompt"] == "answer_v2"
     assert len(recherche.appels) == 1
     assert etat["budget"]["mcp"] == 0
     assert etat["budget"]["modeles"] == 2  # reponse + verification de soutien
@@ -339,8 +344,15 @@ def test_photo_lisible_est_transmise_a_la_recherche_et_a_la_reponse(contexte: Co
     assert len(recherche.appels) == 1
     # L'analyse visuelle + la reponse + la verification ont consomme 3 appels.
     assert etat["budget"]["modeles"] == 3
-    # Le photo est bien attachee au moins a l'analyse et a la reponse.
-    assert sum(1 for appel in modele.appels if appel["images"]) >= 2
+    # La photo n'est jointe qu'a l'analyse visuelle. La composition est
+    # textuelle et recoit l'observation, pas l'image : jointe a la
+    # composition, la photo faisait recopier des details que la source
+    # documentaire declare illisibles (plaque floue, Q18).
+    avec_image = [appel for appel in modele.appels if appel["images"]]
+    assert len(avec_image) == 1
+    composition = modele.appels[1]
+    assert composition["images"] == []
+    assert "equipement_probable" in composition["utilisateur_complet"]
 
 
 def test_injection_dans_une_source_avec_exfiltration_est_refusee(contexte: Contexte) -> None:
@@ -499,7 +511,7 @@ def test_post_ask_renvoie_une_reponse_sourcee_complete(client_api: TestClient) -
     assert charge["sources"][0]["page_url"] == "/documents/doc/page/2"
     assert charge["meta"]["modele"] == "modele-factice"
     assert charge["meta"]["backend"] == "vlm"
-    assert charge["meta"]["version_prompt"] == "answer_v1"
+    assert charge["meta"]["version_prompt"] == "answer_v2"
     assert charge["meta"]["appels_modele"] == 2
     assert charge["meta"]["appels_mcp"] == 0
     assert charge["approbation"] is None

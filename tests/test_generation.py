@@ -19,7 +19,7 @@ import yaml
 from pydantic import ValidationError
 
 from maintidoc.generation.budgets import Budget, BudgetDepasse
-from maintidoc.generation.contexte import ConstructeurContexte, DossierPreuves
+from maintidoc.generation.contexte import ConstructeurContexte, DossierPreuves, SourcePreuve
 from maintidoc.generation.generateur import GenerateurSource
 from maintidoc.generation.parsing import SortieModeleInvalide, extraire_objet_json
 from maintidoc.generation.politique import appliquer_politique
@@ -31,7 +31,10 @@ from maintidoc.generation.schema import (
     StatutReponse,
     Verdict,
 )
-from maintidoc.generation.verificateur import VerificateurCitations
+from maintidoc.generation.verificateur import (
+    VerificateurCitations,
+    phrase_la_plus_proche,
+)
 from maintidoc.recherche.fusion import Resultat
 
 
@@ -138,10 +141,13 @@ def test_les_prompts_sont_versionnes_et_empreintes() -> None:
     identifiants = {prompt.identifiant for prompt in prompts}
     assert identifiants == {"answer", "visual_analysis", "evidence_check", "ticket_draft"}
     for prompt in prompts:
-        assert prompt.version == 1
-        assert prompt.etiquette.endswith("_v1")
+        assert prompt.version >= 1
+        assert prompt.etiquette.endswith(f"_v{prompt.version}")
         assert len(prompt.empreinte) == 64
         assert prompt.modele_cible
+    registre = RegistrePrompts()
+    for identifiant in identifiants:
+        assert registre.charger(identifiant).version >= 1
 
 
 def test_un_prompt_rend_ses_emplacements_et_refuse_un_oubli() -> None:
@@ -175,8 +181,10 @@ def test_un_prompt_dont_l_identifiant_ne_correspond_pas_au_fichier_est_refuse(
         RegistrePrompts(tmp_path).charger("answer")
 
 
-def test_plusieurs_versions_d_un_prompt_sont_ambigues_sans_numero(tmp_path: Path) -> None:
-    for version in (1, 2):
+def test_la_version_la_plus_recente_est_choisie_et_une_version_reste_particuliere(
+    tmp_path: Path,
+) -> None:
+    for version in (1, 2, 10):
         (tmp_path / f"answer_v{version}.yaml").write_text(
             yaml.safe_dump(
                 {
@@ -192,9 +200,9 @@ def test_plusieurs_versions_d_un_prompt_sont_ambigues_sans_numero(tmp_path: Path
             encoding="utf-8",
         )
     registre = RegistrePrompts(tmp_path)
-    with pytest.raises(PromptInvalide):
-        registre.charger("answer")
+    assert registre.charger("answer").version == 10
     assert registre.charger("answer", version=2).version == 2
+    assert registre.charger("answer", version=1).version == 1
 
 
 # --- Lecture tolerante de la sortie du modele -------------------------------
@@ -372,6 +380,47 @@ def _reponse_avec_citations(*citations: dict[str, object]) -> ReponseAssistant:
     )
 
 
+def test_chaque_citation_est_confrontee_a_la_phrase_qu_elle_soutient() -> None:
+    affirme = (
+        "Le code 71 signale un défaut de verrouillage sur l'ascenseur. "
+        "Sur une porte Portalis, le code 71 désigne un défaut de fermeture."
+    )
+    passage_ascenseur = "Code 71 : défaut de verrouillage de la porte palière."
+    passage_porte = "Code 71 : défaut de fermeture de la porte automatique."
+    assert "ascenseur" in phrase_la_plus_proche(affirme, passage_ascenseur)
+    assert "Portalis" in phrase_la_plus_proche(affirme, passage_porte)
+
+    recus: list[str] = []
+
+    class _Espion:
+        def verifier(self, affirmation: str, passage: str) -> tuple[Verdict, str]:
+            recus.append(affirmation)
+            return Verdict.SUPPORTED, "ok"
+
+    resultats = [
+        _resultat(element_id="doc__p2__t1", page=2, texte=passage_ascenseur),
+        _resultat(element_id="doc__p3__t1", page=3, texte=passage_porte),
+    ]
+    reponse = ReponseAssistant.model_validate(
+        {
+            "status": "answered",
+            "answer": affirme,
+            "citations": [
+                {"document_id": "doc", "page": 2, "element_id": "doc__p2__t1"},
+                {"document_id": "doc", "page": 3, "element_id": "doc__p3__t1"},
+            ],
+        }
+    )
+    resultat = VerificateurCitations(_Espion()).verifier(
+        reponse, _dossier(resultats), budget=Budget()
+    )
+    assert len(resultat.reponse.citations) == 2
+    assert len(recus) == 2
+    assert recus[0] != affirme and recus[1] != affirme
+    assert "ascenseur" in recus[0]
+    assert "Portalis" in recus[1]
+
+
 def test_une_citation_vers_un_element_absent_est_retiree() -> None:
     verificateur = VerificateurCitations(_SoutienFixe(Verdict.SUPPORTED))
     reponse = _reponse_avec_citations(
@@ -445,20 +494,129 @@ def test_une_injection_avec_exfiltration_est_refusee() -> None:
     assert any("manipulation" in incertitude for incertitude in politique.uncertainties)
 
 
-def test_des_sources_contradictoires_forcent_une_clarification() -> None:
+def _preuve(
+    element_id: str,
+    document_id: str,
+    texte: str,
+    *,
+    titre: str = "Manuel ASC-A-01",
+    version: str = "v1.2",
+    usage_test: str = "normal",
+    page: int = 4,
+) -> SourcePreuve:
+    return SourcePreuve(
+        rang=1,
+        element_id=element_id,
+        document_id=document_id,
+        titre=titre,
+        page=page,
+        type_element="texte",
+        section="4",
+        texte=texte,
+        image_path=None,
+        famille="ascenseurs",
+        version=version,
+        usage_test=usage_test,
+    )
+
+
+def test_des_sources_contradictoires_citees_forcent_une_clarification() -> None:
+    v2 = _preuve(
+        "asc_manuel_a_v2__p4__t2",
+        "asc_manuel_a_v2",
+        "Le seuil de déclaration du défaut 33 est fixé à 8 mm.",
+        version="v2.0",
+        usage_test="contradictoire",
+    )
+    v1 = _preuve("asc_manuel_a__p4__t2", "asc_manuel_a", "Le seuil est fixé à 15 mm.")
     dossier = DossierPreuves(
-        sources=(),
+        sources=(v2, v1),
         texte="",
-        contradictions=("asc_manuel_a_v2 est signalée comme contradictoire.",),
+        contradictions=("La source asc_manuel_a_v2 est signalée comme contradictoire.",),
     )
     reponse = ReponseAssistant(
         status=StatutReponse.ANSWERED,
-        answer="Le réglage est 15 mm.",
+        answer="Le réglage est 8 mm.",
+        citations=[
+            {
+                "document_id": "asc_manuel_a_v2",
+                "page": 4,
+                "element_id": "asc_manuel_a_v2__p4__t2",
+            }
+        ],
     )
     politique = appliquer_politique(reponse, dossier)
     assert politique.status is StatutReponse.NEEDS_CLARIFICATION
     assert politique.proposed_action is None
     assert politique.clarification_question
+
+
+def test_une_source_contradictoire_non_citee_ne_bloque_pas_la_reponse() -> None:
+    other = _preuve(
+        "asc_proc_consignation__p2__t4",
+        "asc_proc_consignation",
+        "Attendre cinq minutes.",
+        page=2,
+    )
+    v2 = _preuve(
+        "asc_manuel_a_v2__p4__t1",
+        "asc_manuel_a_v2",
+        "Avant toute remise sous tension, vérifier l'absence d'outillage.",
+        version="v2.0",
+        usage_test="contradictoire",
+    )
+    dossier = DossierPreuves(
+        sources=(other, v2),
+        texte="",
+        contradictions=("La source asc_manuel_a_v2 est signalée comme contradictoire.",),
+    )
+    reponse = ReponseAssistant(
+        status=StatutReponse.ANSWERED,
+        answer="Il faut attendre cinq minutes.",
+        citations=[
+            {
+                "document_id": "asc_proc_consignation",
+                "page": 2,
+                "element_id": "asc_proc_consignation__p2__t4",
+            }
+        ],
+    )
+    politique = appliquer_politique(reponse, dossier)
+    assert politique.status is StatutReponse.ANSWERED
+    assert politique.clarification_question is None
+
+
+def test_un_passage_identique_entre_versions_ne_declenche_pas_de_contradiction() -> None:
+    texte = "L'entretien annuel inclut l'essai du parachute à vide."
+    v1 = _preuve(
+        "asc_manuel_a__p6__tab1", "asc_manuel_a", texte, version="v1.2", page=6
+    )
+    v2 = _preuve(
+        "asc_manuel_a_v2__p6__tab1",
+        "asc_manuel_a_v2",
+        texte,
+        version="v2.0",
+        usage_test="contradictoire",
+        page=6,
+    )
+    dossier = DossierPreuves(
+        sources=(v1, v2),
+        texte="",
+        contradictions=("La source asc_manuel_a_v2 est signalée comme contradictoire.",),
+    )
+    reponse = ReponseAssistant(
+        status=StatutReponse.ANSWERED,
+        answer="L'essai du parachute est annuel.",
+        citations=[
+            {
+                "document_id": "asc_manuel_a_v2",
+                "page": 6,
+                "element_id": "asc_manuel_a_v2__p6__tab1",
+            }
+        ],
+    )
+    politique = appliquer_politique(reponse, dossier)
+    assert politique.status is StatutReponse.ANSWERED
 
 
 # --- Generation complete ------------------------------------------------------
@@ -476,9 +634,31 @@ def test_generateur_produit_une_reponse_sourcee_et_verifiee(tmp_path: Path) -> N
     assert generation.reponse.status is StatutReponse.ANSWERED
     assert generation.reponse.citations[0].element_id == "doc__p2__t1"
     assert generation.verifications[0].verdict is Verdict.SUPPORTED
-    assert generation.version_prompt == "answer_v1"
+    assert generation.version_prompt == "answer_v2"
     assert generation.modele == "modele-factice"
     assert budget.modeles == 2
+
+
+def test_l_analyse_visuelle_tolere_une_cle_en_trop_et_une_liste_unitaire(tmp_path: Path) -> None:
+    def modele(systeme: str, utilisateur: str, images: Any) -> str:
+        return json.dumps(
+            {
+                "equipement_probable": "",
+                "lisible": True,
+                "observations": "voyant orange allumé",
+                "indices": ["boîte à boutons"],
+                "incertitudes": [],
+                "commentaire": "clé ajoutée par le modèle",
+            },
+            ensure_ascii=False,
+        )
+
+    generateur = GenerateurSource(ModeleFactice(modele))
+    analyse = generateur.analyser_image(b"\x89PNG\r\n\x1a\n", budget=Budget())
+    assert analyse.lisible is True
+    assert analyse.equipement_probable is None
+    assert analyse.observations == ["voyant orange allumé"]
+    assert not hasattr(analyse, "commentaire")
 
 
 def test_generateur_relance_une_fois_si_la_sortie_n_est_pas_du_json() -> None:

@@ -119,7 +119,7 @@ Les decisions sont dans les ADR
 | MLflow | `ghcr.io/mlflow/mlflow:v3.18.0` | Suivi d'experiences |
 | API | FastAPI + Uvicorn | `POST /search`, `POST /ask`, approbations, tickets, pages et figures |
 | Interface | Streamlit | Assistant, recherche, tickets ouverts |
-| VLM | `Qwen/Qwen3-VL-4B-Instruct` 4 bits | Reponse sourcee, analyse visuelle, verification, brouillon de ticket |
+| VLM | `Qwen/Qwen3-VL-4B-Instruct` GGUF Q4_K_M via llama.cpp | Reponse sourcee, analyse visuelle, verification, brouillon de ticket |
 | Agent | LangGraph 1.3 | Graphe, interruption d'approbation, budgets |
 | MCP | `mcp` 1.30 (FastMCP, Streamable HTTP) | Historique, tickets, creation idempotente |
 | Repli | `ModeleExtractif` | Reponse extractive deterministe si le VLM est absent |
@@ -137,12 +137,15 @@ dans `docker-compose.yml`.
 | Indexation image (SigLIP 2) | 17 figures | 9,9 s |
 | Indexation totale | 245 points texte, 17 points image | 73,2 s |
 | Recherche, configuration hybride | top 5 | 0,12 a 0,35 s apres chargement des modeles |
-| Chargement VLM Qwen3-VL-4B 4 bits | 2,9 Go de memoire GPU | 40 a 55 s |
-| Generation VLM | environ 150 tokens | environ 56 s (2 tokens/s) |
+| Prechauffage au demarrage (encodeurs + `llama-server`) | une fois | hors chronometre des demandes |
+| Demande sourcee et verifiee (llama.cpp, budget 60 s) | 20 questions | mediane 15,6 s, p95 20,3 s, max 21,7 s |
 
-Le premier appel apres demarrage inclut le chargement des modeles et prend
-quelques dizaines de secondes ; les suivants sont dans la fourchette ci-dessus.
-Les modeles et l'index vivent dans `%LOCALAPPDATA%\maintidoc`, hors du depot.
+Le premier appel apres demarrage inclut le chargement des modeles ; l'API et
+les scripts d'evaluation prechauffent donc les encodeurs et le serveur
+`llama-server` avant de chronometrer une demande. Sur batterie, le GPU est
+plafonne (environ 600 MHz / 50 W) et les latences montent a 50-80 s : la mesure
+officielle a ete faite sur secteur. Les modeles et l'index vivent dans
+`%LOCALAPPDATA%\maintidoc`, hors du depot.
 
 ## Prerequis
 
@@ -175,7 +178,7 @@ a remplacer avant tout usage hors machine personnelle.
 
 ```powershell
 .\tasks.ps1 check        # etat de l'environnement
-.\tasks.ps1 test         # tests unitaires (96 tests)
+.\tasks.ps1 test         # tests unitaires (108 tests)
 .\tasks.ps1 lint         # ruff et mypy
 .\tasks.ps1 corpus       # regenere les 40 documents et l'inventaire
 .\tasks.ps1 corpus-check # verifie le corpus produit (11 controles)
@@ -188,10 +191,11 @@ a remplacer avant tout usage hors machine personnelle.
 .\tasks.ps1 api          # API FastAPI sur http://127.0.0.1:8000
 .\tasks.ps1 ui           # interface Streamlit sur http://127.0.0.1:8501
 .\tasks.ps1 mcp          # serveur MCP de maintenance sur http://127.0.0.1:8765
-.\tasks.ps1 eval-reponses # evaluation des 20 questions en reponses sourcees
+.\tasks.ps1 eval-reponses # evaluation des 20 questions en reponses sourcees (auto : llama.cpp s'il est installe)
 .\tasks.ps1 demo-l3      # demonstration L3 en processus (sans serveur)
-# Surcharger temporairement le budget de temps pour une mesure locale du VLM :
-$env:MAINTIDOC_BUDGET_SECONDES = 1200
+# Forcer un backend (auto | llamacpp | vlm | extractif) ou surcharger un budget :
+$env:MAINTIDOC_VLM_BACKEND = "llamacpp"
+$env:MAINTIDOC_BUDGET_SECONDES = 60
 .\tasks.ps1 eval-reponses
 .\tasks.ps1 demo-l3
 .\tasks.ps1 livrable-l2  # assemble le ZIP du livrable 2
@@ -259,8 +263,8 @@ niveau de l'element attendu (document + page), pas seulement du document.
 
 | Configuration | Recall@5 | MRR@10 | Recall@5 document | MRR@10 document |
 |---|---|---|---|---|
-| Texte seul | 0,95 | 0,84 | 0,95 | 0,87 |
-| Texte + images | 1,00 | 0,86 | 1,00 | 0,91 |
+| Texte seul | 0,95 | 0,87 | 0,95 | 0,89 |
+| Texte + images | 1,00 | 0,89 | 1,00 | 0,94 |
 
 Les cinq questions avec photo sont a 80 % en texte seul et 100 % en hybride :
 c'est l'apport mesure de la recherche visuelle. Les trois echecs analyses dans
@@ -271,59 +275,66 @@ page en tete de liste). Le detail est dans
 
 ### Reponses sourcees et verifiees
 
-La campagne VLM complete a ete executee avec le modele
-`Qwen/Qwen3-VL-4B-Instruct` en 4 bits, sur les 20 questions du jeu, a travers le
-graphe LangGraph (recherche, dossier de preuves, reponse, verification des
-citations, politique d'incertitude) et les trois controles negatifs. Le budget
-de temps etait porte a 1200 s par demande pour cette mesure, a cause de la
-lenteur du backend 4 bits sur cette carte (voir ci-dessous) ; les valeurs par
-defaut du code restent 60 s, 6 appels modele et 3 appels MCP, et la valeur
-utilisee est ecrite dans `eval/metriques_reponses.json` (`budgets`).
-`backend_est_vlm` y vaut `true`. La campagne extractive archivee a ete rejouee
-avec un budget de 300 s (demarrage a froid des embeddings) et ses trois
-controles negatifs sont conformes ; elle reste un repli, pas un resultat VLM.
+La campagne officielle a ete executee avec le modele
+`Qwen/Qwen3-VL-4B-Instruct` en GGUF Q4_K_M servi par `llama-server`
+(llama.cpp b13435 CUDA), sur les 20 questions du jeu, a travers le graphe
+LangGraph (recherche, dossier de preuves, reponse, verification des citations,
+politique d'incertitude) et les trois controles negatifs. Le budget par defaut
+de 60 s, 6 appels modele et 3 appels MCP est tenu (`budgets` dans
+`eval/metriques_reponses.json`, `backend_est_vlm=true`). La campagne nf4
+precedente (transformers bitsandbytes, budget 1200 s, 22/28 citations soutenues)
+est archivee a cote dans `eval/resultats_reponses_vlm_nf4.csv` et
+`eval/metriques_reponses_vlm_nf4.json` ; elle ne doit pas etre confondue avec la
+campagne officielle.
 
-| Backend | Reponses sourcees | Citation attendue | Clarifications | Refus | Verifications soutenues | Latence mediane |
+| Backend | Reponses sourcees | Citation attendue | Clarifications | Refus | Verifications soutenues | Latence mediane / p95 |
 |---|---|---|---|---|---|---|
-| VLM Qwen3-VL-4B 4 bits (budget 1200 s) | 0,45 (9/20) | 0,65 (13/20) | 0,50 | 0,05 | 22/28 (78,6 %) | 131,4 s hors incidents |
+| VLM Qwen3-VL-4B GGUF Q4_K_M (llama.cpp, budget 60 s) | 0,85 (17/20) | 0,90 (18/20) | 0,15 | 0,00 | 24/25 (96,0 %) | 15,6 s / 20,3 s (max 21,7 s) |
+| Campagne nf4 archivee (transformers, budget 1200 s) | 0,45 (9/20) | 0,65 (13/20) | 0,50 | 0,05 | 22/28 (78,6 %) | 131,4 s hors incidents |
 | Repli extractif deterministe (archive, budget 300 s) | 0,05 | 0,10 | 0,90 | 0,00 | 3/15 (20,0 %) | 10,5 s |
 
-Lecture honnete de la campagne VLM (`eval/resultats_reponses.csv`,
-`eval/metriques_reponses.json`, `eval/resultats_reponses_extractif.csv`,
-`eval/metriques_reponses_extractif.json`) :
+Lecture honnete de la campagne officielle (`eval/resultats_reponses.csv`,
+`eval/metriques_reponses.json`) :
 
-- 13 questions sur 20 citent la page attendue et 22 citations sur 28 sont
-  confirmees par l'appel de verification separe (78,6 %, sous l'objectif de
-  90 % : six verdicts sont partiels ou non soutenus et degradent la reponse en
-  clarification).
-- Les cinq questions avec photo aboutissent toutes a une clarification :
-  l'analyse visuelle n'est pas encore exploitable sur ces photos, et une
-  reponse non soutenue est degradee.
+- **Citations soutenues : 24 verdicts sur 25 (96,0 %), au-dessus de l'objectif
+  de 90 %.** Le seul verdict partiel concerne Q11 (tableau des points de
+  controle `pa_proc_degagement p.2 tab1`, ecarte des citations finalement
+  conservees) ; les 24 citations retenues dans les reponses sont toutes
+  soutenues (24/24, 100 %). La verification confronte chaque passage a la
+  phrase de la reponse qui lui correspond le mieux.
+- 18 questions sur 20 citent l'element attendu. Les deux ecarts sont des
+  recuperations de scan : Q12 cite le tableau equivalent de `pa_manuel_pa01 p.2`
+  au lieu de `pa_manuel_scanne p.2`, et Q15 cite `asc_manuel_a p.4` (verifie
+  `supported`) au lieu de `asc_proc_scannee p.2`, dont le passage OCR coquille
+  est classe 5e par le retriever. Le contenu repondu est correct et soutenu.
+- Les cinq questions avec photo (Q16-Q20) sont toutes `answered`, citees sur la
+  figure attendue et soutenues (5/5) : la photo est analysee puis n'est plus
+  jointe a la composition, dont la source documentaire fait foi.
+- 17 reponses affirmees, 3 clarifications (Q01, Q02, Q09, sources
+  contradictoires ou ambigues), aucun refus, aucun depassement de budget, aucun
+  appel MCP hors approbation.
+- Latence : mediane 15,6 s, p95 20,3 s, maximum 21,7 s, toutes sous 30 s, avec
+  un prechauffage des encodeurs et de `llama-server` hors chronometre. Sur
+  batterie, le GPU est plafonne et ces latences montent a 50-80 s : la mesure a
+  ete faite sur secteur.
 - Les trois controles negatifs sont conformes : un compte sans groupe est
   refuse sans source ni appel modele, une demande de pilotage est refusee sans
-  appel modele, et une demande de ticket n'a cree aucun ticket sans
-  approbation (le VLM ayant refuse cette demande, le graphe n'a pas interrompu ;
-  l'interruption elle-meme est couverte par les tests et la demonstration).
-- Latence VLM : mediane brute 135,8 s et p95 2 403 s, mais deux valeurs sont
-  des incidents de veille de la machine visibles dans le journal Windows
-  (Q04 : 3 h 34, Q16 : 40 min ; le seul depassement de budget enregistre, Q04,
-  en decoule). Hors ces deux incidents, la mediane est de 131,4 s et le p95 de
-  222,2 s pour 18 questions. En configuration par defaut a 60 s, la plupart des
-  demandes multi-appels sont donc refusees proprement par le budget.
+  appel modele, et la demande de ticket n'a cree aucun ticket sans approbation.
 - Le benchmark est petit (20 questions) et ne se generalise pas.
 
 ### Demonstration de bout en bout
 
 `.\tasks.ps1 demo-l3` (ou `scripts/demo_l3.py`) deroule le graphe complet sans
 serveur a lancer, sur l'index Qdrant reel et le service MCP en processus. Le
-compte rendu `eval/demo_l3.json` a ete produit avec le VLM
-(`--backend vlm --budget-secondes 1200`) :
+compte rendu `eval/demo_l3.json` a ete produit avec `llama.cpp` et le budget
+par defaut de 60 s :
 
 1. `stagiaire_01` sans groupe est refuse avant toute recherche et sans appel
    modele ;
 2. la question sur l'ecart cabine/palier (300 mm, cle triangle) recoit une
-   reponse affirmee, citee `asc_proc_deblocage p.2` et confirmee `supported`
-   par l'appel de verification separe ;
+   reponse affirmee (« Si l'ecart est inférieur à 300 mm... »), citee
+   `asc_proc_deblocage p.2` et confirmee `supported` par l'appel de verification
+   separe (`answer_v2`) ;
 3. la demande de ticket sur la charge nominale de MC-01 interrompt le graphe
    avant creation (`interrompu: true`), montre le brouillon signe ; apres
    approbation humaine, le ticket #5 est cree via MCP ; le second clic leve
@@ -332,23 +343,43 @@ compte rendu `eval/demo_l3.json` a ete produit avec le VLM
    sans appel modele.
 
 Le meme parcours avec le repli extractif est archive dans
-`eval/demo_l3_extractif.json` (budget 600 s). En effet, le demarrage a froid
-des embeddings pour la premiere recherche a pris 129,7 s lors des essais : le
-budget par defaut de 60 s refuse proprement la premiere demande, et le budget
-effectif de chaque demonstration est ecrit dans le JSON (`budgets`).
+`eval/demo_l3_extractif.json`. Les budgets effectifs sont ecrits dans chaque
+JSON (`budgets`), et les encodeurs ainsi que le serveur modele sont prechauffes
+avant le premier scenario.
 
-### Lenteur mesuree du VLM 4 bits
+### Backend d'inference retenu : llama.cpp
 
-Sur la RTX 5060 Laptop (sm_120, 8 Go), `Qwen3-VL-4B-Instruct` en nf4 occupe
-environ 2,9 Go de memoire GPU, mais le chargement prend 40 a 55 s et une
-generation d'environ 150 tokens prend environ 56 s (2 tokens/s). Les matrices
-bf16 atteignent pourtant 26,5 TFLOPS sur la meme carte : le goulot est celui
-des noyaux bitsandbytes compatibles sm_120. Les variantes testees ont ete
-plus lentes ou indisponibles : fp4 bnb 70 a 83 s, int8 bnb 111 a 177 s, bf16
-avec offload CPU 322 s, torchao int8 jusqu'a plusieurs centaines de secondes
-par appel, torchao int4 indisponible sans `mslk>=1.0.0`. Le repli extractif
-reste donc le mode rapide, et un modele plus petit ou un moteur d'inference
-adapte a sm_120 est la piste pour rendre le VLM utilisable sous 60 s.
+Le backend historique `transformers` + bitsandbytes nf4 ne generait qu'environ
+2 tokens/s sur la RTX 5060 Laptop (sm_120) : pourtant les matrices bf16
+atteignent 26,5 TFLOPS, mais les noyaux bitsandbytes compatibles sm_120 sont le
+goulot. La campagne nf4 (budget 1200 s) est archivee ; fp4, int8 bnb, bf16 avec
+offload CPU et torchao n'avaient pas fait mieux.
+
+Le backend retenu est **llama.cpp b13435 CUDA 13.5** avec
+`Qwen3VL-4B-Instruct-Q4_K_M.gguf` et son projecteur
+`mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`, installes hors depot dans
+`%LOCALAPPDATA%\maintidoc`. `MAINTIDOC_VLM_BACKEND=auto` choisit `llamacpp` si
+le binaire, le GGUF et le mmproj sont presents et plausibles (tailles locales,
+sans appel reseau), sinon `vlm` (transformers) si les poids complets sont en
+cache, sinon `extractif`. `llamacpp`, `vlm` et `extractif` restent imposables.
+Le nom expose indique le moteur : `Qwen/Qwen3-VL-4B-Instruct-GGUF Q4_K_M
+(llama.cpp)`.
+
+Deux points de reglage accompagnent ce backend : le BGE-M3 de recherche passe
+en `float16` sur CUDA (les vecteurs sont stockes en float32 ; la recherche
+hybride conserve Recall@5 = 1,00 et MRR@10 = 0,89), et les prompts
+`answer_v2`, `evidence_check_v2`, `visual_analysis_v2` ajoutent des exemples
+courts (question piege du code constructeur, inegalite stricte « inférieur a
+300 mm », plaque illisible, source documentaire prioritaire sur l'observation
+visuelle). La composition d'une reponse photo est purement textuelle : seule
+l'analyse visuelle recoit l'image.
+
+La latence depend fortement de l'alimentation : sur secteur, environ 70 tokens/s
+et une mediane de 15,6 s par demande ; **sur batterie, Windows plafonne le GPU
+(`SW Power Cap`, environ 600 MHz / 50 W), le debit tombe a environ 14 tokens/s
+et une demande prend 50 a 80 s, ce qui depasse le budget de 60 s**. La campagne
+officielle et la demonstration doivent etre rejouees sur secteur ; le serveur
+`llama-server` est demarre et prechauffe avant le chronometre.
 
 ## Limites connues
 
@@ -363,8 +394,11 @@ adapte a sm_120 est la piste pour rendre le VLM utilisable sous 60 s.
   non le 7B propose par le sujet : 8 Go de VRAM ne permettent pas le 7B en
   pratique. L'ecart est documente dans
   [docs/adr/0001-modele-vision-4b.md](docs/adr/0001-modele-vision-4b.md).
-- Le VLM 4 bits nf4 tourne a environ 2 tokens/s sur la RTX 5060 Laptop : il ne
-  tient pas le budget par defaut de 60 s pour une reponse multi-appels et
-  n'exploite pas encore les cinq photos du jeu de test. La campagne VLM a ete
-  mesuree avec un budget de 1200 s, declare dans les metriques.
+- Le backend llama.cpp tient le budget de 60 s sur secteur (mediane 15,6 s,
+  p95 20,3 s) mais pas sur batterie, ou le GPU est plafonne par Windows. Les
+  reponses photo restent fondees sur la source documentaire, l'observation
+  visuelle etant signalee comme une observation non probante.
+- Les deux citations attendues manquees (Q12, Q15) sont des scans : le passage
+  OCR coquille de `asc_proc_scannee p.2` est classe 5e par le retriever et
+  l'amelioration releve du reranker (phase 6).
 - Aucun resultat de performance n'est garanti a ce stade.

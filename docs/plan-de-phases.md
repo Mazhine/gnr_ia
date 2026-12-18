@@ -320,12 +320,12 @@ les requêtes comme un technicien parlerait (« le voyant orange clignote au dé
 
 > **État au 18 décembre 2026 — livré (livrable 3).** Dossier de preuves scellé,
 > prompts YAML versionnés, schéma Pydantic strict, vérificateur structurel puis
-> de soutien, politique d'incertitude. Campagne VLM sur 20 questions : 45 % de
-> réponses sourcées, 65 % de citations attendues, 22/28 citations soutenues
-> (78,6 %, sous l'objectif de 90 %). Le VLM 4B en nf4 tourne à environ 2
-> tokens/s sur la RTX 5060 : la campagne a utilisé un budget de 1200 s, déclaré
-> dans les métriques, les budgets par défaut restant à 60 s. Détail dans
-> `docs/architecture-l3.md`, ADR 0008 et `eval/metriques_reponses.json`.
+> de soutien, politique d'incertitude. Campagne officielle llama.cpp (GGUF
+> Q4_K_M, budget 60 s) sur 20 questions : 85 % de réponses sourcées, 90 % de
+> citations attendues, 24/25 citations soutenues (96 %, objectif ≥ 90 % tenu),
+> 5/5 questions photo soutenues, p95 20,3 s, 0 dépassement. La campagne nf4
+> précédente (22/28, 78,6 %, budget 1200 s) est archivée à côté. Détail dans
+> `docs/architecture-l3.md`, ADR 0008, ADR 0009 et `eval/metriques_reponses.json`.
 
 **Objectif** : produire une réponse **sourcée et validée par schéma**, ou une abstention.
 
@@ -366,10 +366,10 @@ composant séparé, pas une consigne dans le prompt.
 > seule interruption d'approbation, serveur MCP FastMCP en Streamable HTTP,
 > autorisation revalidée côté service, jeton HMAC lié au contenu exact,
 > idempotence, audit JSONL de métadonnées, API FastAPI et interface Streamlit.
-> 96 tests couvrent les budgets, les accès, l'injection, l'approbation, le
+> 108 tests couvrent les budgets, les accès, l'injection, l'approbation, le
 > double clic et les jetons. Les trois contrôles négatifs de la campagne sont
 > conformes ; l'interruption de ticket est démontrée par les tests et
-> `scripts/demo_l3.py`.
+> `scripts/demo_l3.py` (llama.cpp, budget 60 s, `eval/demo_l3.json`).
 
 **Objectif** : le parcours de démonstration complet, avec les garde-fous **dans le code**.
 

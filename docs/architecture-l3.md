@@ -20,7 +20,7 @@ question + photo
       |         v
       |    ConstructeurContexte -> DossierPreuves scelle
       |
-      +--> GenerateurSource <--> ModeleQwenVL 4 bits (ou repli extractif explicite)
+      +--> GenerateurSource <--> VLM Qwen3-VL-4B GGUF Q4_K_M (llama.cpp, ou repli extractif explicite)
       |         |                   |
       |         |                   +--> prompts/*.yaml versionnes
       |         +--> VerificateurCitations (structurel + appel evidence_check)
@@ -68,9 +68,10 @@ flowchart LR
 | `contexte.py` | Construction du dossier de preuves scelle (etiquettes `[S1]`, assainissement, troncature, contradictions, injection, images) |
 | `budgets.py` | `Budget` partage : 6 appels modele, 3 appels MCP, 60 s, serialisable dans l'etat du graphe |
 | `parsing.py` | Extraction tolerante d'un objet JSON dans la sortie du modele |
-| `vlm.py` | Adaptateur Qwen3-VL-4B-Instruct 4 bits, chargement paresseux, verrou, images 896 px |
+| `vlm.py` | Adaptateur Qwen3-VL-4B-Instruct dense (transformers, quantification nf4), chargement paresseux, verrou, images 896 px |
+| `llamacpp.py` | Adaptateur du serveur `llama-server` (GGUF Q4_K_M + mmproj), HTTP local, nom de modele `(llama.cpp)` |
 | `extractif.py` | Repli deterministe explicite (pas un VLM), verification lexicale et numerique |
-| `fabrique.py` | Choix du backend `auto` / `vlm` / `extractif` selon le cache et la configuration |
+| `fabrique.py` | Choix du backend : `auto` (llama.cpp si pret, sinon dense, sinon extractif), `llamacpp`, `vlm` ou `extractif` |
 | `verificateur.py` | Controle structurel puis de soutien des citations, degradation en clarification |
 | `politique.py` | Politique d'incertitude codee (injection, exfiltration, contradictions) |
 | `generateur.py` | Orchestration : analyser une image, repondre, verifier, rediger un brouillon de ticket |
@@ -178,12 +179,33 @@ MCP de demonstration).
   demande et dans `eval/metriques_reponses.json`.
 - Une seule generation GPU a la fois (verrou du modele) ; les evaluations sont
   en serie.
-- Mesure du backend VLM nf4 sur cette machine : chargement 40 a 55 s, environ
-  56 s par appel de 150 tokens (2 tokens/s). Avec les budgets par defaut, une
-  demande qui enchaine reponse et verification est donc refusee pour
-  depassement de temps ; l'evaluation VLM a ete lancee avec un budget de
-  1200 s, indique dans les metriques. Les pistes testees (fp4, int8, bf16 avec
-  offload, torchao) n'ont pas accelere l'inference.
+- **Backend retenu : llama.cpp b13435 CUDA 13.5 + GGUF Q4_K_M** (`llama-server`,
+  `Qwen3VL-4B-Instruct-Q4_K_M.gguf`, `mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`),
+  hors depot dans `%LOCALAPPDATA%\maintidoc`. `MAINTIDOC_VLM_BACKEND=auto`
+  selectionne `llamacpp` si binaire + GGUF + mmproj sont presents et plausibles
+  (tailles locales, sans reseau), sinon `vlm` (transformers nf4) si les poids
+  complets sont en cache, sinon `extractif` ; `llamacpp`, `vlm`, `extractif`
+  restent imposables. Le nom expose est
+  `Qwen/Qwen3-VL-4B-Instruct-GGUF Q4_K_M (llama.cpp)`.
+- Mesure du backend nf4 historique (transformers, archive) : chargement 40 a
+  55 s, environ 56 s par appel de 150 tokens (2 tokens/s). La campagne nf4
+  (budget 1200 s) est archivee dans `eval/resultats_reponses_vlm_nf4.csv` et
+  `eval/metriques_reponses_vlm_nf4.json`.
+- Avec llama.cpp, le prechauffage (encodeurs + `llama-server`) se fait au
+  demarrage du serveur API (lifespan FastAPI), dans `demo_l3.py` et dans
+  `evaluer_reponses.py`, hors chronometre des demandes. Sur secteur, la
+  campagne donne une mediane de 15,6 s et un p95 de 20,3 s. **Sur batterie,
+  Windows plafonne le GPU (`SW Power Cap`, ~600 MHz / 50 W) : ~14 tokens/s et
+  50 a 80 s par demande**, au-dela du budget de 60 s ; la mesure officielle est
+  donc faite sur secteur.
+- Reglages associes : le BGE-M3 passe en `float16` sur CUDA (vecteurs stockes
+  en float32 ; recherche hybride inchangee : Recall@5 = 1,00, MRR@10 = 0,89),
+  et les prompts `answer_v2`, `evidence_check_v2` et `visual_analysis_v2`
+  ajoutent des exemples courts (code constructeur non transpose, inegalite
+  stricte « inférieur a 300 mm », plaque illisible). La composition d'une
+  reponse photo est purement textuelle (l'image n'est pas renvoyee au modele de
+  composition ; seule l'analyse visuelle la recoit) et la source documentaire
+  fait foi.
 
 ## Evaluation
 
@@ -197,22 +219,34 @@ avec leur backend : un resultat obtenu avec le repli extractif n'est pas un
 resultat du VLM. Les deux campagnes sont archivees cote a cote
 (`eval/*_reponses_extractif.csv`/`.json` et `eval/*_reponses.csv`/`.json`).
 
-Campagne VLM du 17-18 decembre 2026 (budget 1200 s, `backend_est_vlm=true`) :
-45 % de reponses sourcees, 65 % de citations attendues, 22/28 verifications
-soutenues (78,6 %), 50 % de clarifications, 5 % de refus, trois controles
-negatifs conformes. Hors deux incidents de veille de la machine, la latence
-mediane est de 131,4 s et le p95 de 222,2 s. Les cinq questions avec photo
-finissent en clarification : l'analyse visuelle n'est pas encore exploitable
-sur ce jeu.
+Campagne officielle llama.cpp du 18 decembre 2026 (budget 60 s,
+`backend_est_vlm=true`) : 85 % de reponses sourcees (17/20), 90 % de citations
+attendues (18/20), 24/25 verifications soutenues (96,0 %), les 24 citations
+retenues toutes soutenues, 15 % de clarifications, 0 % de refus, 0 depassement
+de budget, trois controles negatifs conformes ; latence mediane 15,6 s, p95
+20,3 s, maximum 21,7 s. Les cinq questions avec photo sont toutes `answered`,
+citees sur la figure attendue et soutenues (5/5). Q04 (code constructeur non
+transpose), Q06 (inegalite stricte) et Q18 (plaque illisible, source
+documentaire prioritaire) sont corrigees. Les deux citations attendues manquees
+sont Q12 (`pa_manuel_pa01 p.2` cite au lieu du scan `pa_manuel_scanne p.2`) et
+Q15 (`asc_manuel_a p.4` verifie `supported` au lieu du scan
+`asc_proc_scannee p.2`, dont le passage OCR coquille est classe 5e par le
+retriever) ; c'est un objectif pour le reranker de la phase 6.
 
-La demonstration `scripts/demo_l3.py` rejoue quatre scenarios avec le VLM
-(`eval/demo_l3.json`, budget 1200 s) : compte sans groupe refuse, reponse
-cittee et verifiee, interruption avant creation du ticket MC-01 puis
-approbation humaine, creation et double clic rejete, demande hors role refusee.
-Une variante extractive est archivee dans `eval/demo_l3_extractif.json`. Le
-champ `backend` traverse maintenant explicitement `EtatAgent` : sans cela,
-LangGraph retirait la cle et l'API aurait expose `inconnu` a la place de `vlm`
-ou `extractif` (test API ajoute).
+Campagne nf4 archivee du 17-18 decembre 2026 (budget 1200 s) : 45 % de reponses
+sourcees, 65 % de citations attendues, 22/28 verifications soutenues (78,6 %),
+50 % de clarifications, 5 % de refus, cinq photos en clarification. Aucun
+chiffre nf4 n'est presente comme celui du backend llama.cpp.
+
+La demonstration `scripts/demo_l3.py` rejoue quatre scenarios avec llama.cpp et
+le budget par defaut de 60 s (`eval/demo_l3.json`) : compte sans groupe refuse,
+reponse citee `asc_proc_deblocage p.2` et verifiee `supported` (prompt
+`answer_v2`), interruption avant creation du ticket MC-01 puis approbation
+humaine, creation et double clic rejete, demande hors role refusee. Une
+variante extractive est archivee dans `eval/demo_l3_extractif.json`. Le champ
+`backend` traverse maintenant explicitement `EtatAgent` : sans cela, LangGraph
+retirait la cle et l'API aurait expose `inconnu` a la place de `vlm` ou
+`extractif` (test API ajoute).
 
 ## Limites connues
 
@@ -222,11 +256,10 @@ ou `extractif` (test API ajoute).
   et l'empaquetage Docker des services applicatifs restent en phase 8.
 - Le repli extractif ne remplace pas le VLM : il produit peu de reponses
   affirmees et n'analyse pas les images.
-- Le VLM 4 bits nf4 ne tient pas le budget par defaut de 60 s sur cette carte
-  (environ 2 tokens/s) ; la campagne de mesure a utilise 1200 s, valeur
-  declaree dans les metriques.
-- L'analyse visuelle des cinq photos du jeu de test n'est pas exploitable : le
-  systeme demande une clarification au lieu d'inventer.
-- 78,6 % des citations sont soutenues, sous l'objectif de 90 % ; six verdicts
-  partiels ou non soutenus degradent la reponse en clarification.
+- Le backend llama.cpp depend de l'alimentation secteur : sur batterie, le GPU
+  est plafonne (~600 MHz / 50 W), les demandes prennent 50 a 80 s et peuvent
+  depasser le budget de 60 s ; la campagne officielle a ete mesuree sur secteur.
+- Les deux citations attendues manquees (Q12, Q15) sont des scans dont le
+  passage OCR coquille est mal classe (Q15 en 5e position) : la reponse reste
+  soutenue par une autre source, et le gain releve du reranker (phase 6).
 - Le jeu de 20 questions est petit ; les taux mesures ne se generalisent pas.

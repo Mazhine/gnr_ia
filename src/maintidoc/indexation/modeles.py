@@ -28,6 +28,24 @@ LONGUEUR_MAX_SIGLIP = 64
 Vecteurs = NDArray[np.float32]
 
 
+def _en_cache(repo_id: str) -> bool:
+    """Vrai si le depot est deja dans le cache local de Hugging Face.
+
+    Charge sans le reseau : sans ce drapeau, chaque demarrage attend les
+    delais d'expiration du Hub (environ 15 s) avant de se rabattre sur le
+    cache. Un depot absent garde le telechargement normal.
+    """
+    try:
+        from huggingface_hub import scan_cache_dir
+
+        return any(
+            depot.repo_id == repo_id or depot.repo_id.endswith("/" + repo_id)
+            for depot in scan_cache_dir().repos
+        )
+    except Exception:
+        return False
+
+
 class EncodeurVision(Protocol):
     """Contrat commun aux candidats texte-image du benchmark."""
 
@@ -58,9 +76,14 @@ class EncodeurTexte:
     nom = "BAAI/bge-m3"
     dimension = 1024
 
-    def __init__(self, appareil: str = "cuda", dtype: str = "float32") -> None:
+    def __init__(self, appareil: str = "cuda", dtype: str | None = None) -> None:
         self._appareil = appareil
-        self._dtype = dtype
+        # BGE-M3 en float32 pese 2,3 Go : avec llama.cpp (4,5 Go) sur une
+        # carte de 8 Go, il ne reste presque plus de memoire pour les tampons
+        # de calcul. En float16 (1,2 Go, pratique recommandee pour BGE-M3) on
+        # libere plus d'un gigaoctet sans changer les vecteurs stockes, qui
+        # restent convertis en float32.
+        self._dtype = dtype or ("float16" if appareil == "cuda" else "float32")
         self._modele: Any = None
 
     def _charger(self) -> Any:
@@ -73,6 +96,7 @@ class EncodeurTexte:
                 self.nom,
                 device=self._appareil,
                 model_kwargs={"torch_dtype": type_torch},
+                local_files_only=_en_cache(self.nom),
             )
         return self._modele
 
@@ -116,9 +140,12 @@ class EncodeurVisionSigLIP2:
             import torch
             from transformers import AutoModel, AutoProcessor
 
-            self._processeur = AutoProcessor.from_pretrained(self.nom)
+            local = _en_cache(self.nom)
+            self._processeur = AutoProcessor.from_pretrained(self.nom, local_files_only=local)
             self._modele = (
-                AutoModel.from_pretrained(self.nom, dtype=torch.float16).to(self._appareil).eval()
+                AutoModel.from_pretrained(self.nom, dtype=torch.float16, local_files_only=local)
+                .to(self._appareil)
+                .eval()
             )
             if self._appareil == "cuda":
                 self.pic_memoire_mo = torch.cuda.max_memory_allocated() / 1024 / 1024
@@ -202,9 +229,14 @@ class EncodeurVisionCLIPMultilingue:
         if self._images is None or self._textes is None:
             from sentence_transformers import SentenceTransformer
 
-            self._images = SentenceTransformer("clip-ViT-B-32", device=self._appareil)
+            local = _en_cache("clip-ViT-B-32")
+            self._images = SentenceTransformer(
+                "clip-ViT-B-32", device=self._appareil, local_files_only=local
+            )
             self._textes = SentenceTransformer(
-                "clip-ViT-B-32-multilingual-v1", device=self._appareil
+                "clip-ViT-B-32-multilingual-v1",
+                device=self._appareil,
+                local_files_only=_en_cache("clip-ViT-B-32-multilingual-v1"),
             )
             try:
                 import torch

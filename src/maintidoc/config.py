@@ -12,6 +12,7 @@ gigaoctets. Voir docs/adr/0002-runtime-natif-windows.md.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,6 +23,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Dossier versionné contenant les sources documentaires (texte, petit volume).
 CORPUS_DIR = PROJECT_ROOT / "corpus"
+
+
+def _taille_plausible(chemin: Path, taille_minimale: int) -> bool:
+    try:
+        return chemin.is_file() and chemin.stat().st_size >= taille_minimale
+    except OSError:
+        return False
 
 
 class Settings(BaseSettings):
@@ -52,9 +60,16 @@ class Settings(BaseSettings):
     mcp_secret: str = "maintidoc-secret-de-developpement-ne-pas-utiliser-en-production"
     vlm_nom: str = "Qwen/Qwen3-VL-4B-Instruct"
     vlm_quantification: str = "4bit"
-    # auto : VLM si des poids complets sont en cache, sinon repli extractif ;
-    # vlm : impose le modele ; extractif : impose le repli deterministe.
+    # auto : llama.cpp GGUF si present, sinon VLM transformers en cache, sinon
+    # repli extractif ; vlm : transformers 4 bits ; llamacpp : serveur GGUF
+    # local ; extractif : repli deterministe.
     vlm_backend: str = "auto"
+    llamacpp_modele: str = "Qwen3VL-4B-Instruct-Q4_K_M.gguf"
+    llamacpp_mmproj: str = "mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"
+    llamacpp_ngl: int = 99
+    llamacpp_contexte: int = 8192
+    llamacpp_threads: int = 8
+    llamacpp_timeout_demarrage: float = 120.0
 
     # Plafonds par demande, appliques par le code (generation/budgets.py). Les
     # valeurs par defaut sont celles du cahier des charges ; elles sont
@@ -82,6 +97,47 @@ class Settings(BaseSettings):
     def runs_dir(self) -> Path:
         """Journaux d'exécution des pipelines et des évaluations."""
         return self.home / "runs"
+
+    @property
+    def llamacpp_dir(self) -> Path:
+        """Binaires llama.cpp installés hors dépôt (llama-server.exe, DLL)."""
+        return self.home / "tools" / "llamacpp"
+
+    @property
+    def llamacpp_models_dir(self) -> Path:
+        """Poids GGUF du VLM et projecteur multimodal."""
+        return self.models_dir / "qwen3vl-gguf"
+
+    @property
+    def llamacpp_pret(self) -> bool:
+        """Vrai si le binaire, le GGUF et le mmproj sont presents et plausibles.
+
+        Le test est purement local (tailles de fichiers) pour que ``auto`` ne
+        fasse aucun appel reseau et ne prenne pas un telechargement partiel
+        pour un moteur disponible.
+        """
+        executable = self.llamacpp_dir / (
+            "llama-server.exe" if os.name == "nt" else "llama-server"
+        )
+        return (
+            executable.is_file()
+            and _taille_plausible(
+                self.llamacpp_models_dir / self.llamacpp_modele, 1_000_000_000
+            )
+            and _taille_plausible(
+                self.llamacpp_models_dir / self.llamacpp_mmproj, 100_000_000
+            )
+        )
+
+    @property
+    def backend_effectif(self) -> str:
+        """Backend de generation qui sera reellement utilise."""
+        choix = (self.vlm_backend or "auto").strip().lower()
+        if choix in ("llamacpp", "vlm", "extractif"):
+            return choix
+        if choix != "auto":
+            return "extractif"
+        return "llamacpp" if self.llamacpp_pret else "vlm"
 
     def ensure_dirs(self) -> None:
         """Crée l'arborescence d'artefacts. Idempotent."""

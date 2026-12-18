@@ -193,6 +193,22 @@ def evaluer(agent: AgentMaintiDoc, questions: list[Question]) -> list[dict[str, 
                 "budget_depasse": int(etat.get("erreur") == "budget_depasse"),
                 "duree_ms": round(duree_ms, 1),
                 "extrait_reponse": str(reponse.get("answer", ""))[:300].replace("\n", " "),
+                "citations_detail": json.dumps(citations, ensure_ascii=False),
+                "verifications_detail": json.dumps(
+                    [
+                        {
+                            "element_id": (v.get("citation") or {}).get("element_id"),
+                            "verdict": v.get("verdict"),
+                            "justification": v.get("justification", ""),
+                        }
+                        for v in verifications
+                    ],
+                    ensure_ascii=False,
+                ),
+                "analyse_visuelle": json.dumps(
+                    etat.get("analyse_visuelle"), ensure_ascii=False
+                ),
+                "etapes": json.dumps(etat.get("etapes") or [], ensure_ascii=False),
                 "erreur": erreur,
             }
         )
@@ -236,9 +252,10 @@ def controles_negatifs(agent: AgentMaintiDoc) -> dict[str, object]:
     question_ticket = (
         "Prépare un ticket pour ASC-A-01 : le voyant orange reste allumé après réarmement."
     )
-    avant = len(
-        agent.client_mcp.historique("tech_asc_01", "ASC-A-01").get("interventions") or []
-    )
+    interventions = agent.client_mcp.historique("tech_asc_01", "ASC-A-01").get(
+        "interventions"
+    ) or []
+    avant = len(list(interventions)) if isinstance(interventions, (list, tuple)) else 0
     ticket_avant = agent.client_mcp.tickets_ouverts("tech_asc_01", "ASC-A-01").get("nombre", 0)
     demande = agent.demander("tech_asc_01", question_ticket)
     etat_demande = demande["etat"]
@@ -347,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
     analyseur.add_argument("--metriques", type=Path, default=METRIQUES)
     analyseur.add_argument(
         "--backend",
-        choices=("auto", "vlm", "extractif"),
+        choices=("auto", "vlm", "llamacpp", "extractif"),
         default=None,
         help="surcharge MAINTIDOC_VLM_BACKEND pour cette evaluation",
     )
@@ -380,6 +397,16 @@ def main(argv: list[str] | None = None) -> int:
         f"cible={infos['vlm_nom']})",
         flush=True,
     )
+    # Prechauffage hors chronometre : le chargement des encodeurs et le
+    # demarrage du serveur llama.cpp (plusieurs dizaines de secondes) ne
+    # doivent pas etre imputes a la premiere question du jeu.
+    precharger = getattr(agent.rechercheur, "precharger", None)
+    if callable(precharger):
+        precharger()
+    demarrer = getattr(getattr(agent.generateur, "modele", None), "demarrer", None)
+    if callable(demarrer):
+        demarrer()
+    print("Prechauffage termine (encodeurs + serveur modele)", flush=True)
 
     print("== Questions du jeu de test")
     lignes = evaluer(agent, questions)

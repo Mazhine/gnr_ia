@@ -86,7 +86,7 @@ def _afficher(titre: str, resume: dict[str, Any]) -> None:
 def main(argv: list[str] | None = None) -> int:
     analyseur = argparse.ArgumentParser(description=__doc__)
     analyseur.add_argument("--sortie", type=Path, default=SORTIE)
-    analyseur.add_argument("--backend", choices=("auto", "vlm", "extractif"), default=None)
+    analyseur.add_argument("--backend", choices=("auto", "vlm", "llamacpp", "extractif"), default=None)
     analyseur.add_argument(
         "--budget-secondes",
         type=float,
@@ -134,6 +134,12 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     backend = getattr(modele, "backend", "vlm")
+    # Préchauffage hors budget : sans lui, le chargement des poids (20 à 50 s
+    # selon le moteur) est imputé à la première demande et peut la faire
+    # refuser pour dépassement du budget de 60 s.
+    rechercheur.precharger()
+    if hasattr(modele, "demarrer"):
+        modele.demarrer()
     print(
         f"MaintiDoc L3 — backend={backend} modele={modele.nom} cible={parametres.vlm_nom} "
         f"budget={parametres.budget_secondes:.0f} s"

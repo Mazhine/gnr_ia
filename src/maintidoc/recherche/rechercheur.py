@@ -46,10 +46,12 @@ class Rechercheur:
         dossier_indexation: Path,
         annuaire: AnnuaireUtilisateurs | None = None,
         encodeur_vision: str | None = None,
+        appareil: str = "cuda",
     ) -> None:
         self._annuaire = annuaire or AnnuaireUtilisateurs()
         self._cnx = depot.client(qdrant_url)
         self._dossier = dossier_indexation
+        self._appareil = appareil
 
         chemin_bm25 = dossier_indexation / "bm25.json"
         if not chemin_bm25.is_file():
@@ -66,7 +68,7 @@ class Rechercheur:
         if not self._cnx.collection_exists(depot.COLLECTION_TEXTE):
             raise IndexAbsent(f"collection absente : {depot.COLLECTION_TEXTE}")
 
-        self._texte = EncodeurTexte()
+        self._texte = EncodeurTexte(appareil)
         self._vision: EncodeurVision | None = None
         # L'API est servie par plusieurs threads : un seul encodage a la fois
         # evite deux allocations CUDA concurrentes sur 8 Go.
@@ -75,8 +77,19 @@ class Rechercheur:
     @property
     def encodeur_vision(self) -> EncodeurVision:
         if self._vision is None:
-            self._vision = creer_encodeur_vision(self._cle_vision)
+            self._vision = creer_encodeur_vision(self._cle_vision, appareil=self._appareil)
         return self._vision
+
+    def precharger(self) -> None:
+        """Charge les encodeurs texte et vision hors d'une demande.
+
+        Le chargement initial des poids prend des dizaines de secondes. Le
+        faire au demarrage evite que la premiere question, chronometree sur
+        un budget de 60 s, soit refusee pour depassement.
+        """
+        with self._verrou:
+            self._texte.encoder([" "])
+            self.encodeur_vision.preparer()
 
     def rechercher(
         self,

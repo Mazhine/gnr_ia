@@ -28,6 +28,13 @@ class PromptInvalide(ValueError):
     """Le fichier de prompt est incomplet, ambigu ou mal versionne."""
 
 
+def _numero_de_version(chemin: Path) -> int:
+    try:
+        return int(chemin.stem.rsplit("_v", 1)[1])
+    except (IndexError, ValueError):
+        return -1
+
+
 @dataclass(frozen=True)
 class PromptVersionne:
     identifiant: str
@@ -76,6 +83,12 @@ class RegistrePrompts:
         self._cache: dict[tuple[str, int | None], PromptVersionne] = {}
 
     def charger(self, identifiant: str, version: int | None = None) -> PromptVersionne:
+        """Charge une version precise, ou la plus recente si omise.
+
+        La version retenue est exposee dans les metadonnees (``version_prompt``)
+        et son empreinte SHA-256 est calculee : choisir la version la plus
+        recente est explicite et auditable, jamais un tirage au hasard.
+        """
         cle = (identifiant, version)
         if cle in self._cache:
             return self._cache[cle]
@@ -84,9 +97,12 @@ class RegistrePrompts:
         chemins = sorted(self.dossier.glob(motif))
         if not chemins:
             raise PromptInvalide(f"prompt introuvable : {motif} dans {self.dossier}")
-        if len(chemins) > 1:
-            raise PromptInvalide(f"plusieurs versions pour {identifiant} : {[p.name for p in chemins]}")
-        prompt = self._lire(chemins[0], identifiant, version)
+        if version is None:
+            chemins.sort(key=_numero_de_version)
+            chemin = chemins[-1]
+        else:
+            chemin = chemins[0]
+        prompt = self._lire(chemin, identifiant, version)
         self._cache[cle] = prompt
         return prompt
 

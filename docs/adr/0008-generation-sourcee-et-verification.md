@@ -110,3 +110,6 @@ verification est refusee proprement par le budget.
   carte pour une reponse multi-appels : c'est une limite mesuree et affichee,
   pas un chiffre masque. Un modele plus petit ou un moteur d'inference adapte
   sm_120 reste a evaluer pour rendre le VLM utilisable en interactif.
+- Mise a jour (2026-12-18) : le backend llama.cpp GGUF (ADR 0009) remplace nf4
+  pour l'execution courante et tient le budget de 60 s sur secteur ; les
+  chiffres nf4 ci-dessus restent l'archive de la premiere campagne.

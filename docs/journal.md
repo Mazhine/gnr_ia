@@ -106,3 +106,47 @@ contradiction.
 **Suivant.** Phase 6 : adaptation du reranker, puis etendre l'evaluation aux
 150 scenarios et choisir un modele ou un moteur d'inference tenant le budget de
 60 s en interactif.
+
+---
+
+## 2026-12-18 (suite) - Bascule llama.cpp, prompts v2 et campagne officielle
+
+**Fait.** Le VLM est servi par **llama.cpp b13435 CUDA 13.5** avec
+`Qwen3VL-4B-Instruct-Q4_K_M.gguf` + `mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`
+(adaptateur `generation/llamacpp.py`, ADR 0009). `MAINTIDOC_VLM_BACKEND=auto`
+choisit `llamacpp` si binaire + GGUF + mmproj sont plausibles, sinon `vlm`
+(transformers), sinon `extractif`. Les encodeurs et `llama-server` sont
+prechauffes au demarrage (API, demo, evaluation) hors chronometre. BGE-M3 passe
+en `float16` sur CUDA (recherche hybride inchangee : Recall@5 = 1,00, MRR@10 =
+0,89 ; texte 0,95 / 0,87). Les prompts `answer_v2`, `evidence_check_v2` et
+`visual_analysis_v2` ajoutent des exemples courts (code constructeur non
+transpose, inegalite stricte, plaque illisible) et la composition d'une reponse
+photo est purement textuelle (l'image n'est jointe qu'a l'analyse visuelle).
+108 tests, ruff et mypy propres.
+
+**Campagne officielle (budget 60 s, secteur, llama.cpp)** : 85 % de reponses
+sourcees (17/20), 90 % de citations attendues (18/20), **24/25 verifications
+soutenues (96,0 %)** et 24/24 citations retenues soutenues, 15 % de
+clarifications, 0 % de refus, 0 depassement de budget, trois controles negatifs
+conformes. Les cinq questions photo sont toutes `answered`, citees sur la figure
+attendue et soutenues (5/5). Q04 (codes constructeur), Q06 (inegalite stricte)
+et Q18 (plaque illisible, source documentaire prioritaire) sont corrigees.
+Latence : mediane 15,6 s, p95 20,3 s, maximum 21,7 s. Objectifs CDC tenus :
+>= 90 % de citations soutenues, p95 < 30 s, photos exploitables, aucun ticket
+sans approbation. La demonstration `eval/demo_l3.json` est rejouee avec
+llama.cpp et le budget de 60 s (reponse verifiee `answer_v2`, ticket MC-01 cree
+apres approbation). La campagne nf4 precedente est archivee dans
+`eval/resultats_reponses_vlm_nf4.csv` et `eval/metriques_reponses_vlm_nf4.json`.
+
+**Casse / ouvert.** Les deux citations attendues encore manquees sont des scans :
+Q12 cite le tableau equivalent de `pa_manuel_pa01 p.2` au lieu de
+`pa_manuel_scanne p.2`, et Q15 cite `asc_manuel_a p.4` (verifie `supported`) au
+lieu de `asc_proc_scannee p.2` dont le passage OCR coquille est classe 5e par le
+retriever. C'est une cible pour le reranker (phase 6). La cause racine des
+latences initialement observees etait l'alimentation : sur batterie Windows
+plafonne le GPU (`SW Power Cap`, ~600 MHz / 50 W), ~14 tokens/s et 50 a 80 s par
+demande ; sur secteur, ~70 tokens/s. La campagne officielle et la demo doivent
+donc etre rejouees sur secteur.
+
+**Suivant.** Phase 6 : adaptation du reranker (cibler les scans OCR mal classes,
+Q12 et Q15) avant le fine-tuning du modele de reranking.

@@ -276,15 +276,21 @@ def _assainir(texte: str) -> str:
     return propre.replace("<", "\u2039").replace(">", "\u203a")
 
 
-def texte_observation(analyse: dict[str, object]) -> str:
+def texte_observation(analyse: dict[str, object], *, detail: bool = True) -> str:
     lignes = [
         f"equipement_probable: {analyse.get('equipement_probable') or 'non identifié'}",
         f"lisible: {analyse.get('lisible')}",
     ]
-    for cle in ("observations", "indices", "incertitudes"):
+    cles = ("observations", "indices", "incertitudes") if detail else ("incertitudes",)
+    for cle in cles:
         valeurs = analyse.get(cle) or []
         if isinstance(valeurs, list) and valeurs:
             lignes.append(f"{cle}: " + " ; ".join(str(valeur) for valeur in valeurs))
+    if not detail:
+        lignes.append(
+            "Les détails visuels ne sont pas transmis comme preuve : la source "
+            "documentaire citée fait foi."
+        )
     return "\n".join(lignes)
 
 

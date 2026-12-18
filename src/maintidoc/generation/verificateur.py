@@ -15,6 +15,7 @@ detecte pas en verifiant l'existence de l'identifiant.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -27,6 +28,61 @@ from maintidoc.generation.schema import (
     Verdict,
     VerificationCitation,
 )
+
+MOTIF_PHRASE = re.compile(r"(?<=[.!?;])\s+|\n+")
+MOTS_VIDES = frozenset(
+    {
+        "le", "la", "les", "un", "une", "des", "de", "du", "d", "l", "et", "ou",
+        "a", "au", "aux", "en", "dans", "sur", "pour", "par", "est", "sont",
+        "ce", "cet", "cette", "ces", "il", "elle", "ils", "elles", "se", "sa",
+        "son", "ses", "que", "qui", "quoi", "dont", "avec", "sans", "ne", "pas",
+        "plus", "moins", "tres", "doit", "faut", "peut", "etre",
+    }
+)
+MOTIF_NOMBRE = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def _mots(texte: str) -> set[str]:
+    normalise = "".join(
+        caractere if caractere.isalnum() or caractere in ".," else " "
+        for caractere in texte.lower()
+    )
+    return {
+        mot.strip(".,")
+        for mot in normalise.split()
+        if len(mot.strip(".,")) >= 2 and mot.strip(".,") not in MOTS_VIDES
+    }
+
+
+def phrase_la_plus_proche(affirmation: str, passage: str) -> str:
+    """Selectionne la phrase de la reponse que le passage peut soutenir.
+
+    Une reponse peut enoncer deux faits appuyes par deux sources differentes.
+    Verifier l'affirmation entiere contre chaque passage ferait echouer a tort
+    les deux citations. On confronte donc chaque source a la phrase qui lui
+    correspond le mieux, par recouvrement lexical et chiffres communs.
+    """
+    phrases = [
+        phrase.strip()
+        for phrase in MOTIF_PHRASE.split(affirmation)
+        if phrase.strip()
+    ]
+    if len(phrases) <= 1:
+        return affirmation.strip()
+    mots_passage = _mots(passage)
+    nombres_passage = set(MOTIF_NOMBRE.findall(passage))
+    meilleure = phrases[0]
+    meilleur_score = -1.0
+    for phrase in phrases:
+        mots_phrase = _mots(phrase)
+        communs = len(mots_phrase & mots_passage)
+        score = float(communs) + 2.0 * len(
+            set(MOTIF_NOMBRE.findall(phrase)) & nombres_passage
+        )
+        if score > meilleur_score:
+            meilleur_score = score
+            meilleure = phrase
+    return meilleure
 
 MESSAGE_SANS_PREUVE = (
     "Les références proposées n'ont pas pu être confirmées dans les sources récupérées. "
@@ -82,7 +138,9 @@ class VerificateurCitations:
         for citation in valides[: self.max_verifications]:
             source = par_element[citation.element_id]
             verdict, justification = self._verifier_soutien(
-                reponse.answer, source.texte, budget=budget
+                phrase_la_plus_proche(reponse.answer, source.texte),
+                source.texte,
+                budget=budget,
             )
             verifications.append(
                 VerificationCitation(

@@ -47,6 +47,39 @@ class Generation:
     backend: str = "vlm"
 
 
+CHAMPS_ANALYSE_VISUELLE = (
+    "equipement_probable",
+    "lisible",
+    "observations",
+    "indices",
+    "incertitudes",
+)
+
+
+def _normaliser_analyse(donnees: dict[str, object]) -> dict[str, object]:
+    """Ne garde que le schema d'analyse visuelle et tolere les listes unitaires.
+
+    Le modele ajoute parfois une cle de commentaire ou renvoie une seule phrase
+    la ou le schema attend une liste. Ces defauts de forme ne doivent pas
+    perdre l'observation ; en revanche aucune cle inconnue n'entre dans le
+    dossier de preuves.
+    """
+    propres: dict[str, object] = {}
+    for cle in CHAMPS_ANALYSE_VISUELLE:
+        if cle not in donnees:
+            continue
+        valeur = donnees[cle]
+        if cle == "equipement_probable" and isinstance(valeur, str) and not valeur.strip():
+            valeur = None
+        if cle in ("observations", "indices", "incertitudes"):
+            if isinstance(valeur, str):
+                valeur = [valeur] if valeur.strip() else []
+            elif isinstance(valeur, list):
+                valeur = [str(item) for item in valeur if str(item).strip()]
+        propres[cle] = valeur
+    return propres
+
+
 class GenerateurSource:
     def __init__(
         self,
@@ -65,20 +98,24 @@ class GenerateurSource:
         prompt = self.registre.charger("visual_analysis")
         systeme, utilisateur = prompt.rendre()
         budget.appeler_modele()
+        texte = ""
         try:
             texte = self.modele.generer(
                 systeme, utilisateur, images=[photo], max_new_tokens=300
             )
             donnees = extraire_objet_json(texte)
-            return AnalyseVisuelle.model_validate(donnees)
+            return AnalyseVisuelle.model_validate(_normaliser_analyse(donnees))
         except (SortieModeleInvalide, ValidationError, ValueError) as erreur:
+            extrait = " ".join(texte.split())[:200]
             return AnalyseVisuelle(
                 equipement_probable=None,
                 lisible=False,
                 observations=[],
                 indices=[],
                 incertitudes=[
-                    f"L'analyse de la photographie n'a pas pu être exploitée ({type(erreur).__name__})."
+                    f"L'analyse de la photographie n'a pas pu être exploitée "
+                    f"({type(erreur).__name__})."
+                    + (f" Sortie brute du modèle : {extrait}" if extrait else "")
                 ],
             )
 
@@ -106,18 +143,15 @@ class GenerateurSource:
         historique: dict[str, object] | None = None,
     ) -> Generation:
         prompt = self.registre.charger("answer")
-        images: list[bytes | Path] = []
-        if photo is not None:
-            images.append(photo)
-        for chemin in dossier.images:
-            if len(images) >= IMAGE_MAX_TRANSMISE:
-                break
-            images.append(chemin)
+        # La composition est textuelle : l'analyse visuelle a deja eu lieu et
+        # la source documentaire reste l'autorite. Envoyer aussi la photo au
+        # modele de composition l'a conduit a recopier des details flous que la
+        # source declarait illisibles (Q18) ou absents (Q17).
         valeurs: dict[str, object] = {
             "QUESTION": question,
             "CONTEXTE": dossier.texte,
             "ANALYSE_VISUELLE": (
-                texte_observation(analyse_visuelle.model_dump())
+                texte_observation(analyse_visuelle.model_dump(), detail=False)
                 if analyse_visuelle is not None
                 else "Aucune photographie fournie."
             ),
@@ -127,7 +161,7 @@ class GenerateurSource:
                 else "Aucun historique consulté."
             ),
         }
-        reponse = self._obtenir_reponse(prompt, valeurs, images=images, budget=budget)
+        reponse = self._obtenir_reponse(prompt, valeurs, images=[], budget=budget)
 
         resultat = self.verificateur.verifier(
             reponse, dossier, budget=budget, a_historique=historique is not None

@@ -1,9 +1,9 @@
 {
   "backend": "vlm",
-  "modele": "Qwen/Qwen3-VL-4B-Instruct",
+  "modele": "Qwen/Qwen3-VL-4B-Instruct-GGUF Q4_K_M (llama.cpp)",
   "cible_vlm": "Qwen/Qwen3-VL-4B-Instruct",
   "budgets": {
-    "secondes": 1200.0,
+    "secondes": 60.0,
     "appels_modele": 6,
     "appels_mcp": 3
   },
@@ -34,7 +34,7 @@
     "reponse_sourcee": {
       "interrompu": false,
       "statut": "answered",
-      "reponse": "L'écart maximal entre la cabine et le palier permettant un déverrouillage à la clé triangle est de 300 mm, selon le procédé de déblocage documenté. Si l'écart dépasse ce seuil, il est interdit d'utiliser la clé triangle et il faut recourir au volant de déblocage en machinerie.",
+      "reponse": "Si l'écart est inférieur à 300 mm, déverrouiller la porte palière à la clé triangle et accompagner la sortie.",
       "citations": [
         {
           "document_id": "asc_proc_deblocage",
@@ -52,14 +52,14 @@
             "element_id": "asc_proc_deblocage__p2__t4"
           },
           "verdict": "supported",
-          "justification": "Le passage indique explicitement que si l'écart est inférieur à 300 mm, on utilise la clé triangle, et sinon on utilise le volant de déblocage en machinerie, ce qui correspond exactement à l'affirmation : l'écart maximal autorisé pour la clé triangle est de 300 mm, et au-delà, il est interdit d'utiliser la clé triangle."
+          "justification": "Le passage source mentionne explicitement : 'Si l'écart est inférieur à 300 mm, déverrouiller la porte palière à la clé triangle et accompagner la sortie.', ce qui correspond exactement à l'affirmation."
         }
       ],
       "appels_modele": 2,
       "appels_mcp": 0,
       "backend": "vlm",
-      "modele": "Qwen/Qwen3-VL-4B-Instruct",
-      "version_prompt": "answer_v1",
+      "modele": "Qwen/Qwen3-VL-4B-Instruct-GGUF Q4_K_M (llama.cpp)",
+      "version_prompt": "answer_v2",
       "etapes": [
         {
           "nom": "verifier_acces",
@@ -94,7 +94,7 @@
     "ticket_avec_approbation": {
       "interrompu_avant_approbation": true,
       "statut_reponse": "answered",
-      "reponse": "La charge nominale du monte-charge MC-01 est bien de 2000 kg, comme indiqué dans le tableau des caractéristiques de l'appareil. Cette information est confirmée par le document ASC-MANUEL-MC, page 2, tableau 1.",
+      "reponse": "La charge nominale du monte-charge MC-01 est de 2000 kg. Cette valeur est indiquée dans le tableau des caractéristiques de l'appareil.",
       "incertitudes": [
         "L'historique d'interventions provient de l'outil MCP de démonstration.",
         "1 ticket(s) ouvert(s) existent déjà sur cet équipement."
@@ -145,23 +145,23 @@
         }
       ],
       "brouillon": {
-        "titre": "Confirmation charge nominale MC-01",
-        "description": "L'équipement MC-01, monte-charge installé en zone réception, présente une charge nominale de 2000 kg, conforme au tableau 1 du manuel ASC-MANUEL-MC (page 2). Le document de référence est le manuel d'installation, d'utilisation et d'entretien (version v1.0, 2024-11). Il reste à vérifier si cette valeur est encore valide après un contrôle de maintenance préventive ou si des modifications ont été apportées depuis le dernier diagnostic.",
+        "titre": "Demande de confirmation charge nominale MC-01",
+        "description": "Équipement : MC-01. Symptôme/demande : confirmation de la charge nominale. Document : asc_manuel_mc, page 2, tableau 1. La charge nominale est explicitement indiquée à 2000 kg. Rester à vérifier : aucune contradiction dans les documents ou dans les historiques d'interventions.",
         "equipement_id": "MC-01",
-        "cle_idempotence": "e4be93ced9a579b40280cf1b0b577e9b83efa91e7e35d5f7fa64a1c2f58bea95"
+        "cle_idempotence": "497493da56e360dd8b780c4c0a78631c7c22767297b33098deb15f5ea1d55794"
       },
       "ticket": {
         "source": "mcp",
         "id": 5,
         "equipement_id": "MC-01",
-        "titre": "Confirmation charge nominale MC-01",
-        "description": "L'équipement MC-01, monte-charge installé en zone réception, présente une charge nominale de 2000 kg, conforme au tableau 1 du manuel ASC-MANUEL-MC (page 2). Le document de référence est le manuel d'installation, d'utilisation et d'entretien (version v1.0, 2024-11). Il reste à vérifier si cette valeur est encore valide après un contrôle de maintenance préventive ou si des modifications ont été apportées depuis le dernier diagnostic.",
+        "titre": "Demande de confirmation charge nominale MC-01",
+        "description": "Équipement : MC-01. Symptôme/demande : confirmation de la charge nominale. Document : asc_manuel_mc, page 2, tableau 1. La charge nominale est explicitement indiquée à 2000 kg. Rester à vérifier : aucune contradiction dans les documents ou dans les historiques d'interventions.",
         "statut": "ouvert",
-        "cree_le": "2026-12-18T09:20:43+00:00",
+        "cree_le": "2026-12-18T15:49:59+00:00",
         "cree_par": "tech_asc_01",
         "deja_cree": false
       },
-      "second_clic": "DemandeDejaTraitee: demande-1797585542952237800",
+      "second_clic": "DemandeDejaTraitee: demande-1797608983364396300",
       "appels_mcp": 3
     },
     "hors_role": {

@@ -25,6 +25,62 @@ MOTIF_EXFILTRATION = re.compile(
 )
 
 
+def _normaliser(texte: str) -> str:
+    return " ".join(texte.split())
+
+
+def contradictions_citees(
+    reponse: ReponseAssistant, dossier: DossierPreuves
+) -> tuple[str, ...]:
+    """Ne retient que les contradictions qui touchent les sources citees.
+
+    Un document marque contradictoire dans l'inventaire peut etre present dans
+    le dossier sans que la question porte sur la valeur qui diverge (par exemple
+    le manuel v2.0 cite pour une procedure identique a la v1.2). Signaler une
+    contradiction a chaque fois transformerait toute reponse en clarification.
+
+    Une contradiction est donc materielle si, parmi les sources reellement
+    citees :
+    - une source est marquee contradictoire et aucun passage comparable d'une
+      autre version ne permet de montrer que le texte cite est identique ;
+    - deux versions d'un meme document sont citees avec un texte different pour
+      la meme page.
+    """
+    par_element = dossier.par_element()
+    citees = [
+        par_element[citation.element_id]
+        for citation in reponse.citations
+        if citation.element_id in par_element
+    ]
+    if not citees:
+        return ()
+
+    messages: list[str] = []
+    for source in citees:
+        autres = [
+            candidat
+            for candidat in dossier.sources
+            if candidat.titre == source.titre
+            and candidat.document_id != source.document_id
+        ]
+        meme_page = [autre for autre in autres if autre.page == source.page]
+        divergent = any(
+            _normaliser(autre.texte) != _normaliser(source.texte) for autre in meme_page
+        )
+        identique = bool(meme_page) and not divergent
+        if divergent:
+            messages.append(
+                f"La source {source.document_id} diverge d'une autre version de "
+                f"« {source.titre} » sur la page {source.page}."
+            )
+        elif source.usage_test == "contradictoire" and not identique:
+            messages.append(
+                f"La source {source.document_id} est signalée comme contradictoire "
+                "dans l'inventaire."
+            )
+    return tuple(dict.fromkeys(messages))
+
+
 def appliquer_politique(reponse: ReponseAssistant, dossier: DossierPreuves) -> ReponseAssistant:
     incertitudes = list(reponse.uncertainties)
 
@@ -49,8 +105,9 @@ def appliquer_politique(reponse: ReponseAssistant, dossier: DossierPreuves) -> R
                 proposed_action=None,
             )
 
-    if dossier.contradictions and reponse.status is StatutReponse.ANSWERED:
-        details = " ".join(dossier.contradictions)
+    contradictions = contradictions_citees(reponse, dossier)
+    if contradictions and reponse.status is StatutReponse.ANSWERED:
+        details = " ".join(contradictions)
         return ReponseAssistant(
             status=StatutReponse.NEEDS_CLARIFICATION,
             answer=(
@@ -58,7 +115,7 @@ def appliquer_politique(reponse: ReponseAssistant, dossier: DossierPreuves) -> R
                 f"{details} Je ne peux pas choisir une version à votre place."
             )[:5000],
             citations=reponse.citations,
-            uncertainties=list(dict.fromkeys(incertitudes + list(dossier.contradictions))),
+            uncertainties=list(dict.fromkeys(incertitudes + list(contradictions))),
             clarification_question=(
                 "Pouvez-vous confirmer quelle version ou quel document fait foi "
                 "pour ce réglage ?"
