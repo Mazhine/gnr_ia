@@ -318,6 +318,15 @@ les requêtes comme un technicien parlerait (« le voyant orange clignote au dé
 
 ### Phase 4 — Génération VLM, citations, sorties structurées *(4–5 j)*
 
+> **État au 18 décembre 2026 — livré (livrable 3).** Dossier de preuves scellé,
+> prompts YAML versionnés, schéma Pydantic strict, vérificateur structurel puis
+> de soutien, politique d'incertitude. Campagne VLM sur 20 questions : 45 % de
+> réponses sourcées, 65 % de citations attendues, 22/28 citations soutenues
+> (78,6 %, sous l'objectif de 90 %). Le VLM 4B en nf4 tourne à environ 2
+> tokens/s sur la RTX 5060 : la campagne a utilisé un budget de 1200 s, déclaré
+> dans les métriques, les budgets par défaut restant à 60 s. Détail dans
+> `docs/architecture-l3.md`, ADR 0008 et `eval/metriques_reponses.json`.
+
 **Objectif** : produire une réponse **sourcée et validée par schéma**, ou une abstention.
 
 **Travaux**
@@ -352,6 +361,15 @@ composant séparé, pas une consigne dans le prompt.
 ---
 
 ### Phase 5 — Workflow agentique, MCP, validation humaine, UI *(5–6 j)*
+
+> **État au 18 décembre 2026 — livré (livrable 3).** Graphe LangGraph avec une
+> seule interruption d'approbation, serveur MCP FastMCP en Streamable HTTP,
+> autorisation revalidée côté service, jeton HMAC lié au contenu exact,
+> idempotence, audit JSONL de métadonnées, API FastAPI et interface Streamlit.
+> 96 tests couvrent les budgets, les accès, l'injection, l'approbation, le
+> double clic et les jetons. Les trois contrôles négatifs de la campagne sont
+> conformes ; l'interruption de ticket est démontrée par les tests et
+> `scripts/demo_l3.py`.
 
 **Objectif** : le parcours de démonstration complet, avec les garde-fous **dans le code**.
 

@@ -52,6 +52,9 @@ Taches disponibles :
   eval         Evalue les 20 questions (texte seul vs texte + images)
   api          Lance l'API FastAPI sur 127.0.0.1:8000
   ui           Lance l'interface Streamlit sur 127.0.0.1:8501
+  mcp          Lance le serveur MCP de maintenance sur 127.0.0.1:8765
+  eval-reponses Evalue les 20 questions en reponses sourcees et verifiees
+  demo-l3      Deroule la demonstration L3 en processus (sans serveur)
   livrable-l2  Assemble le ZIP du livrable 2
   infra-up     Demarre Qdrant, PostgreSQL, MinIO et MLflow (Docker Desktop requis)
   infra-down   Arrete l'infrastructure
@@ -105,6 +108,14 @@ Taches disponibles :
     ui           = {
         & $Python -m streamlit run src/maintidoc/ui/streamlit_app.py --server.port 8501
     }
+
+    mcp          = {
+        & $Python -m uvicorn maintidoc.mcp_serveur.serveur:app --host 127.0.0.1 --port 8765
+    }
+
+    "eval-reponses" = { & $Python -m scripts.evaluer_reponses }
+
+    "demo-l3"    = { & $Python -m scripts.demo_l3 }
 
     "livrable-l2" = { & $Python -m scripts.build_livrable_l2 }
 

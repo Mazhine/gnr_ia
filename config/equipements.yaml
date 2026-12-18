@@ -1,0 +1,44 @@
+# Parc d'equipements fictif expose par le serveur MCP de demonstration.
+#
+# Ce fichier est la seule source de verite pour trois choses :
+# - l'existence d'un equipement (un identifiant inconnu est refuse) ;
+# - la famille a laquelle il appartient ;
+# - le groupe documentaire qui peut le consulter.
+#
+# Il est volontairement separe de l'inventaire du corpus : le serveur MCP
+# represente un service de maintenance externe, qui ne doit pas dependre de la
+# structure des PDF indexes. Un test verifie que les identifiants presents dans
+# l'inventaire existent bien ici.
+equipements:
+  ASC-A-01:
+    libelle: Ascenseur Verticalis, batiment A
+    famille: ascenseurs
+    groupe_acces: techniciens_ascenseurs
+  ASC-A-02:
+    libelle: Ascenseur Verticalis, batiment A, deuxieme appareil
+    famille: ascenseurs
+    groupe_acces: techniciens_ascenseurs
+  ASC-B-01:
+    libelle: Ascenseur Verticalis, batiment B
+    famille: ascenseurs
+    groupe_acces: techniciens_ascenseurs
+  MC-01:
+    libelle: Monte-charge Verticalis MC-01
+    famille: ascenseurs
+    groupe_acces: techniciens_ascenseurs
+  PA-01:
+    libelle: Porte automatique Portalis PA-01
+    famille: portes
+    groupe_acces: techniciens_portes
+  PA-02:
+    libelle: Porte automatique Portalis PA-02
+    famille: portes
+    groupe_acces: techniciens_portes
+  PG-01:
+    libelle: Portail automatique Portalis PG-01
+    famille: portes
+    groupe_acces: techniciens_portes
+  PB-01:
+    libelle: Porte de service Portalis PB-01
+    famille: portes
+    groupe_acces: techniciens_portes

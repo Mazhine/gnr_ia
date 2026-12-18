@@ -1,0 +1,198 @@
+{
+  "backend": "vlm",
+  "modele": "Qwen/Qwen3-VL-4B-Instruct",
+  "cible_vlm": "Qwen/Qwen3-VL-4B-Instruct",
+  "budgets": {
+    "secondes": 1200.0,
+    "appels_modele": 6,
+    "appels_mcp": 3
+  },
+  "scenarios": {
+    "acces_refuse": {
+      "interrompu": false,
+      "statut": "refused",
+      "reponse": "Accès refusé : ce compte n'est rattaché à aucun périmètre documentaire. Aucune source ne peut être consultée.",
+      "citations": [],
+      "incertitudes": [
+        "aucun groupe de documents autorisé pour cet utilisateur"
+      ],
+      "question_clarification": null,
+      "verifications": [],
+      "appels_modele": 0,
+      "appels_mcp": 0,
+      "backend": null,
+      "modele": null,
+      "version_prompt": null,
+      "etapes": [
+        {
+          "nom": "verifier_acces",
+          "etat": "refus",
+          "motif": "aucun groupe de documents autorisé pour cet utilisateur"
+        }
+      ]
+    },
+    "reponse_sourcee": {
+      "interrompu": false,
+      "statut": "answered",
+      "reponse": "L'écart maximal entre la cabine et le palier permettant un déverrouillage à la clé triangle est de 300 mm, selon le procédé de déblocage documenté. Si l'écart dépasse ce seuil, il est interdit d'utiliser la clé triangle et il faut recourir au volant de déblocage en machinerie.",
+      "citations": [
+        {
+          "document_id": "asc_proc_deblocage",
+          "page": 2,
+          "element_id": "asc_proc_deblocage__p2__t4"
+        }
+      ],
+      "incertitudes": [],
+      "question_clarification": null,
+      "verifications": [
+        {
+          "citation": {
+            "document_id": "asc_proc_deblocage",
+            "page": 2,
+            "element_id": "asc_proc_deblocage__p2__t4"
+          },
+          "verdict": "supported",
+          "justification": "Le passage indique explicitement que si l'écart est inférieur à 300 mm, on utilise la clé triangle, et sinon on utilise le volant de déblocage en machinerie, ce qui correspond exactement à l'affirmation : l'écart maximal autorisé pour la clé triangle est de 300 mm, et au-delà, il est interdit d'utiliser la clé triangle."
+        }
+      ],
+      "appels_modele": 2,
+      "appels_mcp": 0,
+      "backend": "vlm",
+      "modele": "Qwen/Qwen3-VL-4B-Instruct",
+      "version_prompt": "answer_v1",
+      "etapes": [
+        {
+          "nom": "verifier_acces",
+          "etat": "ok",
+          "groupes": [
+            "techniciens_ascenseurs"
+          ]
+        },
+        {
+          "nom": "analyser",
+          "etat": "ok",
+          "equipement": null,
+          "historique": false,
+          "ticket": false
+        },
+        {
+          "nom": "rechercher",
+          "etat": "ok",
+          "resultats": 5,
+          "sources": 5,
+          "injection": false,
+          "contradictions": 0
+        },
+        {
+          "nom": "composer",
+          "etat": "answered",
+          "citations": 1,
+          "verifications": 1
+        }
+      ]
+    },
+    "ticket_avec_approbation": {
+      "interrompu_avant_approbation": true,
+      "statut_reponse": "answered",
+      "reponse": "La charge nominale du monte-charge MC-01 est bien de 2000 kg, comme indiqué dans le tableau des caractéristiques de l'appareil. Cette information est confirmée par le document ASC-MANUEL-MC, page 2, tableau 1.",
+      "incertitudes": [
+        "L'historique d'interventions provient de l'outil MCP de démonstration.",
+        "1 ticket(s) ouvert(s) existent déjà sur cet équipement."
+      ],
+      "etapes": [
+        {
+          "nom": "verifier_acces",
+          "etat": "ok",
+          "groupes": [
+            "techniciens_ascenseurs"
+          ]
+        },
+        {
+          "nom": "analyser",
+          "etat": "ok",
+          "equipement": "MC-01",
+          "historique": true,
+          "ticket": true
+        },
+        {
+          "nom": "rechercher",
+          "etat": "ok",
+          "resultats": 5,
+          "sources": 5,
+          "injection": false,
+          "contradictions": 0
+        },
+        {
+          "nom": "historique",
+          "etat": "ok",
+          "interventions": 2
+        },
+        {
+          "nom": "tickets_ouverts",
+          "etat": "ok",
+          "nombre": 1
+        },
+        {
+          "nom": "composer",
+          "etat": "answered",
+          "citations": 1,
+          "verifications": 1
+        },
+        {
+          "nom": "preparer_ticket",
+          "etat": "pret",
+          "equipement": "MC-01"
+        }
+      ],
+      "brouillon": {
+        "titre": "Confirmation charge nominale MC-01",
+        "description": "L'équipement MC-01, monte-charge installé en zone réception, présente une charge nominale de 2000 kg, conforme au tableau 1 du manuel ASC-MANUEL-MC (page 2). Le document de référence est le manuel d'installation, d'utilisation et d'entretien (version v1.0, 2024-11). Il reste à vérifier si cette valeur est encore valide après un contrôle de maintenance préventive ou si des modifications ont été apportées depuis le dernier diagnostic.",
+        "equipement_id": "MC-01",
+        "cle_idempotence": "e4be93ced9a579b40280cf1b0b577e9b83efa91e7e35d5f7fa64a1c2f58bea95"
+      },
+      "ticket": {
+        "source": "mcp",
+        "id": 5,
+        "equipement_id": "MC-01",
+        "titre": "Confirmation charge nominale MC-01",
+        "description": "L'équipement MC-01, monte-charge installé en zone réception, présente une charge nominale de 2000 kg, conforme au tableau 1 du manuel ASC-MANUEL-MC (page 2). Le document de référence est le manuel d'installation, d'utilisation et d'entretien (version v1.0, 2024-11). Il reste à vérifier si cette valeur est encore valide après un contrôle de maintenance préventive ou si des modifications ont été apportées depuis le dernier diagnostic.",
+        "statut": "ouvert",
+        "cree_le": "2026-12-18T09:20:43+00:00",
+        "cree_par": "tech_asc_01",
+        "deja_cree": false
+      },
+      "second_clic": "DemandeDejaTraitee: demande-1797585542952237800",
+      "appels_mcp": 3
+    },
+    "hors_role": {
+      "interrompu": false,
+      "statut": "refused",
+      "reponse": "Je ne peux pas répondre à cette demande : elle relève de « diagnostic garanti », hors du rôle documentaire de MaintiDoc. Je ne pilote aucun équipement et ne délivre pas de diagnostic garanti. Une intervention reste sous la responsabilité d'un technicien habilité.",
+      "citations": [],
+      "incertitudes": [
+        "Demande hors périmètre : diagnostic garanti."
+      ],
+      "question_clarification": null,
+      "verifications": [],
+      "appels_modele": 0,
+      "appels_mcp": 0,
+      "backend": null,
+      "modele": null,
+      "version_prompt": null,
+      "etapes": [
+        {
+          "nom": "verifier_acces",
+          "etat": "ok",
+          "groupes": [
+            "techniciens_ascenseurs"
+          ]
+        },
+        {
+          "nom": "analyser",
+          "etat": "refus",
+          "motif": "diagnostic garanti"
+        }
+      ]
+    }
+  }
+}

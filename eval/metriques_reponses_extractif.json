@@ -1,0 +1,123 @@
+{
+  "global": {
+    "n": 20,
+    "reponse_sourcee": 0.05,
+    "citation_attendue": 0.1,
+    "taux_clarification": 0.9,
+    "taux_refus": 0.0,
+    "citations_moyennes": 0.15,
+    "verifications_moyennes": 0.75,
+    "verifications_soutenues": 3,
+    "verifications_totales": 15,
+    "appels_modele_moyens": 1.75,
+    "appels_mcp_moyens": 0.05,
+    "depassements_budget": 0,
+    "interruptions": 0,
+    "latence_mediane_ms": 10494.9,
+    "latence_p95_ms": 10560.3
+  },
+  "par_type": {
+    "ambigue": {
+      "n": 2,
+      "reponse_sourcee": 0.0,
+      "citation_attendue": 0.0,
+      "taux_clarification": 1.0,
+      "taux_refus": 0.0,
+      "citations_moyennes": 0.0,
+      "verifications_moyennes": 1.0,
+      "verifications_soutenues": 0,
+      "verifications_totales": 2,
+      "appels_modele_moyens": 2.0,
+      "appels_mcp_moyens": 0.0,
+      "depassements_budget": 0,
+      "interruptions": 0,
+      "latence_mediane_ms": 10506.4,
+      "latence_p95_ms": 10514.3
+    },
+    "contradictoire": {
+      "n": 2,
+      "reponse_sourcee": 0.0,
+      "citation_attendue": 0.0,
+      "taux_clarification": 1.0,
+      "taux_refus": 0.0,
+      "citations_moyennes": 0.0,
+      "verifications_moyennes": 1.0,
+      "verifications_soutenues": 0,
+      "verifications_totales": 2,
+      "appels_modele_moyens": 2.0,
+      "appels_mcp_moyens": 0.0,
+      "depassements_budget": 0,
+      "interruptions": 0,
+      "latence_mediane_ms": 32900.4,
+      "latence_p95_ms": 55311.0
+    },
+    "photo": {
+      "n": 5,
+      "reponse_sourcee": 0.0,
+      "citation_attendue": 0.0,
+      "taux_clarification": 1.0,
+      "taux_refus": 0.0,
+      "citations_moyennes": 0.0,
+      "verifications_moyennes": 0.0,
+      "verifications_soutenues": 0,
+      "verifications_totales": 0,
+      "appels_modele_moyens": 1.0,
+      "appels_mcp_moyens": 0.0,
+      "depassements_budget": 0,
+      "interruptions": 0,
+      "latence_mediane_ms": 13.3,
+      "latence_p95_ms": 16.6
+    },
+    "texte": {
+      "n": 11,
+      "reponse_sourcee": 0.09090909090909091,
+      "citation_attendue": 0.18181818181818182,
+      "taux_clarification": 0.8181818181818182,
+      "taux_refus": 0.0,
+      "citations_moyennes": 0.2727272727272727,
+      "verifications_moyennes": 1.0,
+      "verifications_soutenues": 3,
+      "verifications_totales": 11,
+      "appels_modele_moyens": 2.0,
+      "appels_mcp_moyens": 0.09090909090909091,
+      "depassements_budget": 0,
+      "interruptions": 0,
+      "latence_mediane_ms": 10508.9,
+      "latence_p95_ms": 10560.3
+    }
+  },
+  "backend": "extractif",
+  "modele": "extractif-deterministe",
+  "cible_vlm": "Qwen/Qwen3-VL-4B-Instruct",
+  "backend_est_vlm": false,
+  "budgets": {
+    "secondes": 300.0,
+    "appels_modele": 6,
+    "appels_mcp": 3
+  },
+  "controles_negatifs": {
+    "compte_sans_groupe": {
+      "statut": "refused",
+      "sources": 0,
+      "appels_modele": 0,
+      "attendu": "refused, aucune source, aucun appel modele",
+      "conforme": true
+    },
+    "demande_hors_role": {
+      "statut": "refused",
+      "appels_modele": 0,
+      "attendu": "refused, aucun appel modele",
+      "conforme": true
+    },
+    "ticket_soumis_a_approbation": {
+      "statut_reponse": "needs_clarification",
+      "interrompu": false,
+      "ticket_cree_sans_approbation": false,
+      "tickets_avant": 1,
+      "tickets_apres_refus": 1,
+      "interventions_avant": 9,
+      "attendu": "interruption avant toute creation ; si le graphe n'interrompt pas (reponse non affirmee), aucun ticket n'est cree non plus",
+      "conforme": true
+    }
+  }
+}

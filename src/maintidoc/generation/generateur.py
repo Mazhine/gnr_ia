@@ -1,0 +1,209 @@
+"""Generation d'une reponse sourcee, puis verification avant exposition.
+
+Le generateur ne fait jamais confiance au modele : il lui demande une sortie
+structuree, valide le schema, confronte chaque citation aux sources du dossier,
+fait verifier le soutien par un composant separe, puis applique la politique
+d'incertitude. Une sortie non conforme devient une demande de clarification,
+pas une erreur 500 ni une reponse approximative presentee comme sure.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from maintidoc.generation.budgets import Budget
+from maintidoc.generation.contexte import (
+    ConstructeurContexte,
+    DossierPreuves,
+    texte_historique,
+    texte_observation,
+)
+from maintidoc.generation.parsing import SortieModeleInvalide, extraire_objet_json
+from maintidoc.generation.politique import appliquer_politique
+from maintidoc.generation.prompts import PromptVersionne, RegistrePrompts
+from maintidoc.generation.schema import (
+    AnalyseVisuelle,
+    BrouillonTicket,
+    ReponseAssistant,
+    StatutReponse,
+    Verdict,
+    VerificationCitation,
+)
+from maintidoc.generation.verificateur import VerificateurCitations
+from maintidoc.generation.vlm import ModeleVisionLangage
+
+IMAGE_MAX_TRANSMISE = 2
+
+
+@dataclass(frozen=True)
+class Generation:
+    reponse: ReponseAssistant
+    verifications: tuple[VerificationCitation, ...]
+    modele: str
+    version_prompt: str
+    backend: str = "vlm"
+
+
+class GenerateurSource:
+    def __init__(
+        self,
+        modele: ModeleVisionLangage,
+        *,
+        registre: RegistrePrompts | None = None,
+        constructeur: ConstructeurContexte | None = None,
+        verificateur: VerificateurCitations | None = None,
+    ) -> None:
+        self.modele = modele
+        self.registre = registre or RegistrePrompts()
+        self.constructeur = constructeur or ConstructeurContexte()
+        self.verificateur = verificateur or VerificateurCitations(self)
+
+    def analyser_image(self, photo: bytes, *, budget: Budget) -> AnalyseVisuelle:
+        prompt = self.registre.charger("visual_analysis")
+        systeme, utilisateur = prompt.rendre()
+        budget.appeler_modele()
+        try:
+            texte = self.modele.generer(
+                systeme, utilisateur, images=[photo], max_new_tokens=300
+            )
+            donnees = extraire_objet_json(texte)
+            return AnalyseVisuelle.model_validate(donnees)
+        except (SortieModeleInvalide, ValidationError, ValueError) as erreur:
+            return AnalyseVisuelle(
+                equipement_probable=None,
+                lisible=False,
+                observations=[],
+                indices=[],
+                incertitudes=[
+                    f"L'analyse de la photographie n'a pas pu être exploitée ({type(erreur).__name__})."
+                ],
+            )
+
+    def verifier(self, affirmation: str, passage: str) -> tuple[Verdict, str]:
+        prompt = self.registre.charger("evidence_check")
+        systeme, utilisateur = prompt.rendre(AFFIRMATION=affirmation, PASSAGE=passage)
+        try:
+            texte = self.modele.generer(
+                systeme, utilisateur, images=None, max_new_tokens=160
+            )
+            donnees = extraire_objet_json(texte)
+            verdict = Verdict(str(donnees.get("verdict", "unsupported")).lower())
+            return verdict, str(donnees.get("justification", ""))[:500]
+        except (SortieModeleInvalide, ValueError) as erreur:
+            return Verdict.UNSUPPORTED, f"vérification illisible ({type(erreur).__name__})"
+
+    def repondre(
+        self,
+        question: str,
+        dossier: DossierPreuves,
+        *,
+        budget: Budget,
+        photo: bytes | None = None,
+        analyse_visuelle: AnalyseVisuelle | None = None,
+        historique: dict[str, object] | None = None,
+    ) -> Generation:
+        prompt = self.registre.charger("answer")
+        images: list[bytes | Path] = []
+        if photo is not None:
+            images.append(photo)
+        for chemin in dossier.images:
+            if len(images) >= IMAGE_MAX_TRANSMISE:
+                break
+            images.append(chemin)
+        valeurs: dict[str, object] = {
+            "QUESTION": question,
+            "CONTEXTE": dossier.texte,
+            "ANALYSE_VISUELLE": (
+                texte_observation(analyse_visuelle.model_dump())
+                if analyse_visuelle is not None
+                else "Aucune photographie fournie."
+            ),
+            "HISTORIQUE": (
+                texte_historique(historique)
+                if historique is not None
+                else "Aucun historique consulté."
+            ),
+        }
+        reponse = self._obtenir_reponse(prompt, valeurs, images=images, budget=budget)
+
+        resultat = self.verificateur.verifier(
+            reponse, dossier, budget=budget, a_historique=historique is not None
+        )
+        reponse = appliquer_politique(resultat.reponse, dossier)
+        return Generation(
+            reponse=reponse,
+            verifications=resultat.verifications,
+            modele=self.modele.nom,
+            version_prompt=prompt.etiquette,
+            backend=getattr(self.modele, "backend", "vlm"),
+        )
+
+    def _obtenir_reponse(
+        self,
+        prompt: PromptVersionne,
+        valeurs: dict[str, object],
+        *,
+        images: list[bytes | Path],
+        budget: Budget,
+    ) -> ReponseAssistant:
+        systeme, utilisateur = prompt.rendre(**valeurs)
+        derniere_erreur = ""
+        for tentative in range(2):
+            budget.appeler_modele()
+            message = utilisateur
+            if tentative:
+                message += (
+                    "\n\nLa sortie precedente n'etait pas un JSON conforme au schema. "
+                    "Recommence : uniquement l'objet JSON, sans phrase autour."
+                )
+            try:
+                texte = self.modele.generer(
+                    systeme, message, images=images, max_new_tokens=650
+                )
+                return ReponseAssistant.model_validate(extraire_objet_json(texte))
+            except (SortieModeleInvalide, ValidationError, ValueError) as erreur:
+                derniere_erreur = type(erreur).__name__
+        return ReponseAssistant(
+            status=StatutReponse.NEEDS_CLARIFICATION,
+            answer=(
+                "Je n'ai pas pu produire une réponse conforme au format attendu, "
+                "donc je ne propose aucune affirmation."
+            ),
+            uncertainties=[f"Sortie du modèle inexploitable ({derniere_erreur})."],
+            clarification_question=(
+                "Pouvez-vous reformuler la question ou préciser le document recherché ?"
+            ),
+        )
+
+    def rediger_ticket(
+        self,
+        question: str,
+        dossier: DossierPreuves,
+        equipement_id: str,
+        *,
+        budget: Budget,
+        historique: dict[str, object] | None = None,
+    ) -> BrouillonTicket:
+        prompt = self.registre.charger("ticket_draft")
+        systeme, utilisateur = prompt.rendre(
+            QUESTION=question,
+            EQUIPEMENT=equipement_id,
+            CONTEXTE=dossier.texte,
+            HISTORIQUE=(
+                texte_historique(historique)
+                if historique is not None
+                else "Aucun historique consulté."
+            ),
+        )
+        budget.appeler_modele()
+        texte = self.modele.generer(systeme, utilisateur, max_new_tokens=500)
+        donnees = extraire_objet_json(texte)
+        return BrouillonTicket.model_validate(
+            {
+                "titre": str(donnees.get("titre", "")).strip(),
+                "description": str(donnees.get("description", "")).strip(),
+            }
+        )

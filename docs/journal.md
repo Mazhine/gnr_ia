@@ -56,3 +56,53 @@ verifiee (structure imposee, 40 documents inventaries dans les deux sens).
 
 **Suivant.** Phase 2 : ingestion du corpus (extraction, OCR des trois scans,
 decoupage, metadonnees), index Qdrant et premiers embeddings.
+
+---
+
+## 2026-12-18 — Phases 4 et 5 : generation sourcee et workflow agentique
+
+**Fait.** Chaine complete au-dessus de l'index du livrable 2 : dossier de
+preuves scelle, prompts YAML versionnes, sortie Pydantic stricte sans champ de
+confiance, verification structurelle puis de soutien des citations, politique
+d'incertitude, graphe LangGraph avec une seule interruption d'approbation,
+serveur MCP FastMCP en Streamable HTTP (historique, tickets, creation
+idempotente signee HMAC), API FastAPI, interface Streamlit, 96 tests, ADR 0007
+et 0008, `docs/architecture-l3.md`. Le backend VLM est
+`Qwen/Qwen3-VL-4B-Instruct` en 4 bits (2,9 Go de memoire GPU) ; un repli
+extractif deterministe explicite prend le relais s'il manque, avec
+`meta.backend` pour ne jamais confondre les deux. Les budgets par defaut sont
+6 appels modele, 3 appels MCP et 60 s, surchargeables par
+`MAINTIDOC_BUDGET_*`.
+
+Campagne VLM sur les 20 questions, budget de 1200 s pour mesurer malgre la
+lenteur du backend : 45 % de reponses sourcees, 65 % de citations attendues,
+22 citations soutenues sur 28 (78,6 %), 50 % de clarifications, 5 % de refus ;
+les trois controles negatifs sont conformes. La demonstration
+`scripts/demo_l3.py` deroule les quatre scenarios avec le VLM (budget 1200 s) :
+reponse verifiee, interruption avant creation du ticket MC-01, approbation
+humaine, creation, rejet du double clic (`eval/demo_l3.json`) ; une variante
+extractive est archivee dans `eval/demo_l3_extractif.json`. Le repli extractif
+a produit peu de reponses sourcees : ses chiffres sont archives separement et
+ne doivent pas etre lus comme un resultat du VLM.
+
+**Casse / ouvert.** Le VLM nf4 genere environ 2 tokens/s sur la RTX 5060
+(sm_120) : 40 a 55 s de chargement, environ 56 s par appel de 150 tokens, alors
+que les matrices bf16 atteignent 26,5 TFLOPS. fp4, int8 bnb, bf16 avec offload
+CPU et torchao ont ete plus lents ou indisponibles. Avec le budget par defaut de
+60 s, une demande multi-appels est refusee proprement : le budget de 1200 s de
+la campagne est declare dans les metriques. Les cinq questions avec photo
+finissent en clarification (analyse visuelle inexploitable) et le taux de
+soutien des citations reste sous l'objectif de 90 %. Deux latences aberrantes
+(Q04 3 h 34, Q16 40 min) viennent de mises en veille de la machine visibles
+dans le journal Windows, pas du modele ; hors ces incidents, mediane 131,4 s et
+p95 222,2 s. La veille a aussi provoque le seul depassement de budget observe
+(Q04). L'approbation de ticket n'a pas ete declenchee dans la campagne (le VLM
+a refuse la demande), mais elle est couverte par les tests et demontree dans
+`scripts/demo_l3.py`. Un premier essai de demonstration a echoue sur une
+question dont le dossier contenait une source contradictoire (clarification, donc
+pas d'interruption) ; la question de ticket a ete reformulee sur MC-01, sans
+contradiction.
+
+**Suivant.** Phase 6 : adaptation du reranker, puis etendre l'evaluation aux
+150 scenarios et choisir un modele ou un moteur d'inference tenant le budget de
+60 s en interactif.

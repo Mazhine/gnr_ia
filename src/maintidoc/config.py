@@ -45,6 +45,24 @@ class Settings(BaseSettings):
     minio_secret: str = "maintidoc123"
     minio_bucket: str = "maintidoc"
 
+    # Serveur MCP de demonstration. Le secret signe les jetons d'approbation
+    # humaine : en production il est injecte par l'environnement, la valeur
+    # ci-dessous n'est que le defaut de developpement local (voir .env.example).
+    mcp_url: str = "http://127.0.0.1:8765/mcp"
+    mcp_secret: str = "maintidoc-secret-de-developpement-ne-pas-utiliser-en-production"
+    vlm_nom: str = "Qwen/Qwen3-VL-4B-Instruct"
+    vlm_quantification: str = "4bit"
+    # auto : VLM si des poids complets sont en cache, sinon repli extractif ;
+    # vlm : impose le modele ; extractif : impose le repli deterministe.
+    vlm_backend: str = "auto"
+
+    # Plafonds par demande, appliques par le code (generation/budgets.py). Les
+    # valeurs par defaut sont celles du cahier des charges ; elles sont
+    # configurables pour les evaluations ou un VLM local plus lent.
+    budget_secondes: float = 60.0
+    budget_appels_modele: int = 6
+    budget_appels_mcp: int = 3
+
     @property
     def data_dir(self) -> Path:
         """Racine des données produites (zone bronze, silver, or)."""
