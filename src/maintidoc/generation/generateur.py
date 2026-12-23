@@ -56,6 +56,61 @@ CHAMPS_ANALYSE_VISUELLE = (
 )
 
 
+def _rappel_sources(dossier: DossierPreuves) -> str:
+    """Rappel de selection place dans le message utilisateur.
+
+    Le modele suit mieux une consigne de choix de source lorsqu'elle est
+    repetee dans le tour utilisateur avec les etiquettes du dossier courant
+    que dans un long prompt systeme. Les sources ``procedure`` sont nommees
+    explicitement avec leur ``element_id`` et la citation JSON attendue ; aucun
+    contenu metier n'est code en dur. Les sources non procedure sont listees
+    pour rappeler au modele qu'il ne doit pas citer un manuel a la place de la
+    procedure dediee.
+    """
+    procedures = [
+        source for source in dossier.sources if source.type_document == "procedure"
+    ]
+    if not procedures:
+        return (
+            "Aucune source de type « procedure » dans ce dossier. Cite uniquement "
+            "la ou les sources dont le passage soutient la phrase."
+        )
+    autres = [
+        f"{source.etiquette} ({source.type_document or 'type inconnu'})"
+        for source in dossier.sources
+        if source.type_document != "procedure"
+    ]
+    lignes = ["Source(s) de type « procedure » presente(s) dans ce dossier :"]
+    for source in procedures:
+        titre = source.titre.replace('"', "'")
+        lignes.append(
+            f'- {source.etiquette} (document_id="{source.document_id}", '
+            f'page={source.page}, element_id="{source.element_id}", '
+            f'titre="{titre}", type_document="procedure")'
+        )
+    lignes.append(
+        "Si la question demande une procedure, une consignation, un deblocage, un "
+        "reglage, une remise en service ou les verifications a faire avant une "
+        "operation, tu DOIS repondre a partir du passage de la source procedure "
+        "pertinente et la citer en priorite (en premier). Ne cite pas un manuel "
+        "general a sa place, meme si son texte est plus propre, plus long ou "
+        "mieux mis en forme. Reprends ses points de controle tels quels, sans les "
+        "completer par un manuel."
+    )
+    if autres:
+        lignes.append(
+            "Sources non procedure du dossier (a ne pas citer a la place de la "
+            "source procedure) : " + ", ".join(autres) + "."
+        )
+    lignes.append("Citation attendue dans le JSON pour chaque source procedure citee :")
+    for source in procedures:
+        lignes.append(
+            f'- {source.etiquette} -> {{"document_id": "{source.document_id}", '
+            f'"page": {source.page}, "element_id": "{source.element_id}"}}'
+        )
+    return "\n".join(lignes)
+
+
 def _normaliser_analyse(donnees: dict[str, object]) -> dict[str, object]:
     """Ne garde que le schema d'analyse visuelle et tolere les listes unitaires.
 
@@ -124,7 +179,7 @@ class GenerateurSource:
         systeme, utilisateur = prompt.rendre(AFFIRMATION=affirmation, PASSAGE=passage)
         try:
             texte = self.modele.generer(
-                systeme, utilisateur, images=None, max_new_tokens=160
+                systeme, utilisateur, images=None, max_new_tokens=512
             )
             donnees = extraire_objet_json(texte)
             verdict = Verdict(str(donnees.get("verdict", "unsupported")).lower())
@@ -150,6 +205,7 @@ class GenerateurSource:
         valeurs: dict[str, object] = {
             "QUESTION": question,
             "CONTEXTE": dossier.texte,
+            "RAPPEL_SOURCES": _rappel_sources(dossier),
             "ANALYSE_VISUELLE": (
                 texte_observation(analyse_visuelle.model_dump(), detail=False)
                 if analyse_visuelle is not None

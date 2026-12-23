@@ -2,9 +2,9 @@
   "texte": {
     "n": 20,
     "recall_5": 0.95,
-    "mrr_10": 0.8655555555555555,
+    "mrr_10": 0.875,
     "recall_5_document": 0.95,
-    "mrr_10_document": 0.8905555555555555,
+    "mrr_10_document": 0.925,
     "par_type": {
       "ambigue": {
         "n": 2.0,
@@ -27,9 +27,9 @@
   "hybride": {
     "n": 20,
     "recall_5": 1.0,
-    "mrr_10": 0.885,
+    "mrr_10": 0.9,
     "recall_5_document": 1.0,
-    "mrr_10_document": 0.9349999999999999,
+    "mrr_10_document": 0.975,
     "par_type": {
       "ambigue": {
         "n": 2.0,

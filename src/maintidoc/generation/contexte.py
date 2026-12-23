@@ -52,6 +52,7 @@ class SourcePreuve:
     famille: str
     version: str = ""
     usage_test: str = ""
+    type_document: str = ""
 
     @property
     def etiquette(self) -> str:
@@ -164,6 +165,7 @@ class ConstructeurContexte:
             document = self._inventaire.get(resultat.document_id)
             version = document.version if document else ""
             usage = document.usage_test if document else ""
+            type_document = document.type_document if document else ""
             titre = document.titre if document else resultat.titre
 
             texte_brut = resultat.texte.strip()
@@ -202,6 +204,7 @@ class ConstructeurContexte:
                     famille=resultat.famille,
                     version=version,
                     usage_test=usage,
+                    type_document=type_document,
                 )
             )
             if self._dossier_figures and resultat.image_path:
@@ -227,7 +230,8 @@ class ConstructeurContexte:
                     f'<{source.etiquette} document_id="{source.document_id}" '
                     f'page="{source.page}" element_id="{source.element_id}" '
                     f'type="{source.type_element}" version="{source.version}" '
-                    f'usage="{source.usage_test}">',
+                    f'usage="{source.usage_test}" titre="{_attribut(source.titre)}" '
+                    f'type_document="{_attribut(source.type_document)}">',
                     source.texte,
                     f"</{source.etiquette}>",
                     "",
@@ -263,6 +267,11 @@ class ConstructeurContexte:
             documents_injection=tuple(dict.fromkeys(injections)),
             images=tuple(dict.fromkeys(images)),
         )
+
+
+def _attribut(valeur: str) -> str:
+    """Empeche une metadonnee de sortir de la balise source."""
+    return " ".join(valeur.split()).replace('"', "'").replace("<", "\u2039").replace(">", "\u203a")
 
 
 def _assainir(texte: str) -> str:

@@ -306,6 +306,58 @@ def test_le_dossier_est_scelle_et_assainit_les_frontieres() -> None:
     assert dossier.documents_injection == ("doc",)
 
 
+def test_le_dossier_expose_le_titre_et_le_type_de_document() -> None:
+    constructeur = ConstructeurContexte()
+    if not constructeur._inventaire:
+        pytest.skip("inventaire du corpus absent")
+    resultat = _resultat(
+        element_id="asc_proc_scannee__p2__ocr",
+        document_id="asc_proc_scannee",
+        titre="titre ignore car absent de l'inventaire",
+    )
+    dossier = constructeur.construire([resultat])
+    source = dossier.sources[0]
+    assert source.type_document == "procedure"
+    assert 'titre="Procédure de remise en service (photocopie)"' in dossier.texte
+    assert 'type_document="procedure"' in dossier.texte
+
+
+def test_le_prompt_rappelle_la_source_procedure_du_dossier() -> None:
+    constructeur = ConstructeurContexte()
+    if not constructeur._inventaire:
+        pytest.skip("inventaire du corpus absent")
+    resultat = _resultat(
+        element_id="asc_proc_scannee__p2__ocr",
+        document_id="asc_proc_scannee",
+        texte="Contrôler l'absence d'outillage en et sur le toit de cabine.",
+    )
+    dossier = constructeur.construire([resultat])
+
+    def repondre(systeme: str, utilisateur: str, images: Any) -> str:
+        if "verificateur de citations" in systeme:
+            return json.dumps({"verdict": "supported", "justification": "ok"})
+        return _json_reponse(
+            answer="Contrôler l'absence d'outillage.",
+            citations=[
+                {
+                    "document_id": "asc_proc_scannee",
+                    "page": 2,
+                    "element_id": "asc_proc_scannee__p2__ocr",
+                }
+            ],
+        )
+
+    modele = ModeleFactice(repondre)
+    generateur = GenerateurSource(modele, constructeur=constructeur)
+    generateur.repondre("Que vérifier avant la remise en service ?", dossier, budget=Budget())
+    message = modele.appels[0]["utilisateur"]
+    assert "RAPPEL DE SELECTION DE SOURCE" in message
+    assert 'S1 (document_id="asc_proc_scannee"' in message
+    assert 'type_document="procedure"' in message
+    assert 'element_id="asc_proc_scannee__p2__ocr"' in message
+    assert '"element_id": "asc_proc_scannee__p2__ocr"' in message
+
+
 def test_le_dossier_respecte_le_budget_et_le_signale() -> None:
     long = _resultat(texte="mot " * 200)
     constructeur = ConstructeurContexte(
@@ -634,7 +686,7 @@ def test_generateur_produit_une_reponse_sourcee_et_verifiee(tmp_path: Path) -> N
     assert generation.reponse.status is StatutReponse.ANSWERED
     assert generation.reponse.citations[0].element_id == "doc__p2__t1"
     assert generation.verifications[0].verdict is Verdict.SUPPORTED
-    assert generation.version_prompt == "answer_v2"
+    assert generation.version_prompt == "answer_v6"
     assert generation.modele == "modele-factice"
     assert budget.modeles == 2
 

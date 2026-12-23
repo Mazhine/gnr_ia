@@ -79,7 +79,13 @@ def construire_index(
     cnx = depot.client(qdrant_url)
 
     encodeur = EncodeurTexte()
-    vocabulaire = ModeleBM25.entrainer([jetons(element.texte_indexe) for element in elements])
+    tokens_base = [jetons(element.texte_indexe) for element in elements]
+    vocabulaire_reference = {token for document in tokens_base for token in document}
+    tokens_documents = [
+        jetons(element.texte_indexe, vocabulaire=vocabulaire_reference)
+        for element in elements
+    ]
+    vocabulaire = ModeleBM25.entrainer(tokens_documents)
     (dossier_indexation / NOM_MODELE_BM25).write_text(
         json.dumps(vocabulaire.en_dict(), ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -90,8 +96,13 @@ def construire_index(
     depot.recreer_collection_texte(cnx, encodeur.dimension)
     vecteurs = encodeur.encoder([element.texte_indexe for element in elements])
     points_texte: list[models.PointStruct] = []
-    for element, vecteur in zip(elements, vecteurs, strict=True):
-        indices, valeurs = vocabulaire.vecteur_document(jetons(element.texte_indexe))
+    for element, vecteur, tokens_document in zip(
+        elements, vecteurs, tokens_documents, strict=True
+    ):
+        indices, valeurs = vocabulaire.vecteur_document(
+            tokens_document,
+            jetons(element.titre_document, vocabulaire=vocabulaire_reference),
+        )
         points_texte.append(
             models.PointStruct(
                 id=element.point_id,

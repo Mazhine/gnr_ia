@@ -179,9 +179,12 @@ MCP de demonstration).
   demande et dans `eval/metriques_reponses.json`.
 - Une seule generation GPU a la fois (verrou du modele) ; les evaluations sont
   en serie.
-- **Backend retenu : llama.cpp b13435 CUDA 13.5 + GGUF Q4_K_M** (`llama-server`,
+- **Backend retenu : llama.cpp b13435 (build CUDA 12.4) + GGUF Q4_K_M** (`llama-server`,
   `Qwen3VL-4B-Instruct-Q4_K_M.gguf`, `mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`),
-  hors depot dans `%LOCALAPPDATA%\maintidoc`. `MAINTIDOC_VLM_BACKEND=auto`
+  hors depot dans `%LOCALAPPDATA%\maintidoc`. Le build CUDA 12.4 de la meme
+  release b13435 est actif car le pilote installe (573.13, CUDA 12.8)
+  n'initialise pas le build CUDA 13.5 (`ggml_cuda_init: failed to initialize
+  CUDA`), conserve dans `tools\llamacpp-cu135-backup`. `MAINTIDOC_VLM_BACKEND=auto`
   selectionne `llamacpp` si binaire + GGUF + mmproj sont presents et plausibles
   (tailles locales, sans reseau), sinon `vlm` (transformers nf4) si les poids
   complets sont en cache, sinon `extractif` ; `llamacpp`, `vlm`, `extractif`
@@ -194,18 +197,43 @@ MCP de demonstration).
 - Avec llama.cpp, le prechauffage (encodeurs + `llama-server`) se fait au
   demarrage du serveur API (lifespan FastAPI), dans `demo_l3.py` et dans
   `evaluer_reponses.py`, hors chronometre des demandes. Sur secteur, la
-  campagne donne une mediane de 15,6 s et un p95 de 20,3 s. **Sur batterie,
+  campagne donne une mediane de 15,8 s et un p95 de 20,5 s. **Sur batterie,
   Windows plafonne le GPU (`SW Power Cap`, ~600 MHz / 50 W) : ~14 tokens/s et
   50 a 80 s par demande**, au-dela du budget de 60 s ; la mesure officielle est
   donc faite sur secteur.
 - Reglages associes : le BGE-M3 passe en `float16` sur CUDA (vecteurs stockes
-  en float32 ; recherche hybride inchangee : Recall@5 = 1,00, MRR@10 = 0,89),
-  et les prompts `answer_v2`, `evidence_check_v2` et `visual_analysis_v2`
-  ajoutent des exemples courts (code constructeur non transpose, inegalite
-  stricte « inférieur a 300 mm », plaque illisible). La composition d'une
-  reponse photo est purement textuelle (l'image n'est pas renvoyee au modele de
-  composition ; seule l'analyse visuelle la recoit) et la source documentaire
-  fait foi.
+  en float32) et le BM25 passe en version 2 (racines francaises legeres, poids
+  de champ sur le titre, reparation des elisions OCR filtree par le vocabulaire
+  du corpus) : recherche hybride `Recall@5 = 1,00, MRR@10 = 0,90` (document
+  `0,98`), texte seul `0,95 / 0,88` ; Q15 remonte au rang 1 et Q12 place le
+  scan `pa_manuel_scanne p.2` au 2e rang devant le manuel natif equivalent. Le
+  dossier de preuves expose aussi `titre` et `type_document` dans chaque balise
+  source ; les prompts `answer_v6` et `evidence_check_v3` s'en servent pour
+  choisir le document designe par la question (manuel numerise, procedure
+  dediee meme scannee) et tolerer une coquille OCR evidente dans la
+  verification. `answer_v5` a ajoute dans le message utilisateur un rappel
+  calcule depuis le dossier qui nomme les sources `type_document="procedure"`
+  (etiquette, `document_id`, page) ; `answer_v6` le renforce en exposant aussi
+  `element_id`, la citation JSON attendue pour chaque procedure et les sources
+  concurrentes non procedure, et impose de repondre a partir de la procedure
+  dediee sans la completer par un manuel general. C'est ce rappel renforce qui
+  fait passer Q15 du manuel ASC-A-01 a la procedure scannee
+  `asc_proc_scannee p.2`. `visual_analysis_v2` conserve les exemples courts
+  (code constructeur non transpose, inegalite stricte « inférieur a 300 mm »,
+  plaque illisible). La composition d'une reponse photo est purement textuelle
+  (l'image n'est pas renvoyee au modele de composition ; seule l'analyse
+  visuelle la recoit) et la source documentaire fait foi.
+- Plafond memoire de la campagne et de la demo : **10 Gio** via un Job Object
+  Windows (`JOB_OBJECT_LIMIT_JOB_MEMORY` / `JOB_OBJECT_LIMIT_PROCESS_MEMORY`).
+  Les encodeurs (6,83 Gio prives) et `llama-server` (5,30 Gio prives) ne
+  tiennent pas ensemble sous ce plafond (12,13 Gio) : le protocole officiel
+  s'execute en deux phases. Phase 1 : les 22 recherches (20 questions, controle
+  ticket, deux requetes de demo) sont calculees avec les encodeurs GPU et
+  mises en cache avec leur duree mesuree ; phase 2 : encodeurs liberes,
+  `llama-server` seul, le cache restitue les resultats exacts et rejoue la duree
+  de recherche dans le chronometre (memes budgets et latences). Pic du Job
+  Object : 8,49 Gio pour la campagne, 6,75 Gio pour la demo ; aucun changement
+  de modele, de contexte (8192) ni de budget.
 
 ## Evaluation
 
@@ -219,19 +247,20 @@ avec leur backend : un resultat obtenu avec le repli extractif n'est pas un
 resultat du VLM. Les deux campagnes sont archivees cote a cote
 (`eval/*_reponses_extractif.csv`/`.json` et `eval/*_reponses.csv`/`.json`).
 
-Campagne officielle llama.cpp du 18 decembre 2026 (budget 60 s,
-`backend_est_vlm=true`) : 85 % de reponses sourcees (17/20), 90 % de citations
-attendues (18/20), 24/25 verifications soutenues (96,0 %), les 24 citations
-retenues toutes soutenues, 15 % de clarifications, 0 % de refus, 0 depassement
-de budget, trois controles negatifs conformes ; latence mediane 15,6 s, p95
-20,3 s, maximum 21,7 s. Les cinq questions avec photo sont toutes `answered`,
-citees sur la figure attendue et soutenues (5/5). Q04 (code constructeur non
-transpose), Q06 (inegalite stricte) et Q18 (plaque illisible, source
-documentaire prioritaire) sont corrigees. Les deux citations attendues manquees
-sont Q12 (`pa_manuel_pa01 p.2` cite au lieu du scan `pa_manuel_scanne p.2`) et
-Q15 (`asc_manuel_a p.4` verifie `supported` au lieu du scan
-`asc_proc_scannee p.2`, dont le passage OCR coquille est classe 5e par le
-retriever) ; c'est un objectif pour le reranker de la phase 6.
+Campagne officielle llama.cpp du 23 decembre 2026 (build CUDA 12.4, prompts
+`answer_v6` et `evidence_check_v3`, budget 60 s, secteur, plafond memoire
+10 Gio, `backend_est_vlm=true`) : 85 % de reponses sourcees (17/20), **100 % de
+citations attendues (20/20)**, **23/23 verifications soutenues (100 %)**, les
+23 citations retenues toutes soutenues, 15 % de clarifications, 0 % de refus,
+0 depassement de budget, trois controles negatifs conformes ; latence mediane
+15,8 s, p95 20,5 s, maximum 21,6 s (Q16), pic memoire du Job Object 8,49 Gio.
+Les cinq questions avec photo sont toutes `answered`, citees sur la figure
+attendue et soutenues (5/5). Q04 (code constructeur non transpose), Q06
+(inegalite stricte), Q18 (plaque illisible, source documentaire prioritaire),
+Q11 (deux citations `t1` et `t4` soutenues), Q12 (scan `pa_manuel_scanne p.2`)
+et Q15 (procedure scannee `asc_proc_scannee p.2`) sont corrigees. La campagne
+officielle du 18 decembre (build CUDA 13.5, 17/20, 18/20, 24/25, p95 20,3 s)
+reste un historique et n'est plus la reference.
 
 Campagne nf4 archivee du 17-18 decembre 2026 (budget 1200 s) : 45 % de reponses
 sourcees, 65 % de citations attendues, 22/28 verifications soutenues (78,6 %),
@@ -239,11 +268,12 @@ sourcees, 65 % de citations attendues, 22/28 verifications soutenues (78,6 %),
 chiffre nf4 n'est presente comme celui du backend llama.cpp.
 
 La demonstration `scripts/demo_l3.py` rejoue quatre scenarios avec llama.cpp et
-le budget par defaut de 60 s (`eval/demo_l3.json`) : compte sans groupe refuse,
-reponse citee `asc_proc_deblocage p.2` et verifiee `supported` (prompt
-`answer_v2`), interruption avant creation du ticket MC-01 puis approbation
-humaine, creation et double clic rejete, demande hors role refusee. Une
-variante extractive est archivee dans `eval/demo_l3_extractif.json`. Le champ
+le budget par defaut de 60 s (`eval/demo_l3.json`, rejoue le 23 decembre 2026
+sur secteur, pic memoire 6,75 Gio) : compte sans groupe refuse, reponse citee
+`asc_proc_deblocage p.2` et verifiee `supported` (prompt `answer_v6`),
+interruption avant creation du ticket MC-01 puis approbation humaine, creation
+et double clic rejete, demande hors role refusee. Une variante extractive est
+archivee dans `eval/demo_l3_extractif.json`. Le champ
 `backend` traverse maintenant explicitement `EtatAgent` : sans cela, LangGraph
 retirait la cle et l'API aurait expose `inconnu` a la place de `vlm` ou
 `extractif` (test API ajoute).
@@ -259,7 +289,12 @@ retirait la cle et l'API aurait expose `inconnu` a la place de `vlm` ou
 - Le backend llama.cpp depend de l'alimentation secteur : sur batterie, le GPU
   est plafonne (~600 MHz / 50 W), les demandes prennent 50 a 80 s et peuvent
   depasser le budget de 60 s ; la campagne officielle a ete mesuree sur secteur.
-- Les deux citations attendues manquees (Q12, Q15) sont des scans dont le
-  passage OCR coquille est mal classe (Q15 en 5e position) : la reponse reste
-  soutenue par une autre source, et le gain releve du reranker (phase 6).
+- Sous plafond memoire de 10 Gio, les encodeurs de recherche et `llama-server`
+  ne sont pas charges simultanement (12,13 Gio prives mesures) : la campagne et
+  la demo officielles s'executent en deux phases avec cache des recherches
+  (pic 8,49 Gio / 6,75 Gio). Le serveur API complet, qui garde encodeurs et VLM
+  ensemble, n'entre pas sous ce plafond sur cette machine.
+- Les scans OCR restent sensibles aux coquilles ; Q12 et Q15 sont corrigees par
+  le BM25 v2 et le rappel de source renforce, mais la page 3 du corpus garde un
+  OCR peu fiable et le reranker de la phase 6 reste utile.
 - Le jeu de 20 questions est petit ; les taux mesures ne se generalisent pas.

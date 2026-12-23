@@ -266,7 +266,7 @@ def test_reponse_sourcee_sans_ticket(contexte: Contexte) -> None:
     assert etat["reponse"]["citations"][0]["element_id"] == "doc__p2__t1"
     assert etat["ticket"] is None
     assert etat["modele"] == "modele-factice"
-    assert etat["version_prompt"] == "answer_v2"
+    assert etat["version_prompt"] == "answer_v6"
     assert len(recherche.appels) == 1
     assert etat["budget"]["mcp"] == 0
     assert etat["budget"]["modeles"] == 2  # reponse + verification de soutien
@@ -511,7 +511,7 @@ def test_post_ask_renvoie_une_reponse_sourcee_complete(client_api: TestClient) -
     assert charge["sources"][0]["page_url"] == "/documents/doc/page/2"
     assert charge["meta"]["modele"] == "modele-factice"
     assert charge["meta"]["backend"] == "vlm"
-    assert charge["meta"]["version_prompt"] == "answer_v2"
+    assert charge["meta"]["version_prompt"] == "answer_v6"
     assert charge["meta"]["appels_modele"] == 2
     assert charge["meta"]["appels_mcp"] == 0
     assert charge["approbation"] is None

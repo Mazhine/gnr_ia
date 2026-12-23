@@ -150,3 +150,58 @@ donc etre rejouees sur secteur.
 
 **Suivant.** Phase 6 : adaptation du reranker (cibler les scans OCR mal classes,
 Q12 et Q15) avant le fine-tuning du modele de reranking.
+
+---
+
+## 2026-12-23 - BM25 v2, build CUDA 12.4, prompts v6 et campagne sous 10 Gio
+
+**Fait.** Le pilote NVIDIA 573.13 (CUDA 12.8) n'initialise plus le build
+llama.cpp b13435 CUDA 13.5 (`ggml_cuda_init: failed to initialize CUDA`), qui
+tombait en CPU. Le build **CUDA 12.4** de la meme release b13435 est installe
+comme backend actif (meme GGUF Q4_K_M, meme mmproj Q8_0, memes parametres
+`llama-server`, contexte 8192) ; le build CUDA 13.5 et ses DLL sont conserves
+dans `tools\llamacpp-cu135-backup`. Le BM25 passe en version 2
+(`indexation/sparse.py`) : racines francaises legeres, reparation des elisions
+OCR filtree par le vocabulaire (`douverture` -> `ouverture`) et poids de champ
+du titre `2.0`, avec `bm25.json` versionne et refus des index obsoletes. Index
+reconstruit : recherche hybride `Recall@5 = 1,00, MRR@10 = 0,90` (document
+`0,98`), texte seul `0,95 / 0,88` ; Q15 remonte au rang 1 et Q12 place le scan
+`pa_manuel_scanne p.2` au 2e rang devant le manuel natif equivalent. Le dossier
+de preuves expose `titre` et `type_document` dans chaque balise source. Les
+prompts `answer_v3`, `answer_v4`, `answer_v5` puis `answer_v6` (rappel des
+sources procedure renforce : `element_id`, citation JSON attendue, sources non
+procedure concurrentes) et `evidence_check_v3` (coquille OCR evidente toleree,
+citations partielles refusees) sont versionnes ; le verificateur peut generer
+jusqu'a 512 tokens pour eviter une sortie JSON tronquee sur Q11.
+
+**Campagne officielle sous plafond memoire de 10 Gio.** Les encodeurs
+(6,83 Gio prives) et `llama-server` (5,30 Gio prives) demandent 12,13 Gio
+ensemble et ne tiennent pas sous 10 Gio. La campagne et la demo ont donc ete
+executees en deux phases dans un Job Object Windows plafonne a 10 Gio, avec
+anti-veille : (1) precalcul des 22 recherches (20 questions, controle ticket,
+deux requetes de demo) avec les encodeurs GPU, resultats et durees reelles
+stockes en cache ; (2) encodeurs liberes, `llama-server` seul, cache restituant
+les resultats exacts et rejouant la duree de recherche dans le chronometre pour
+conserver budgets et latences. Pics du Job Object : **8,49 Gio** pour la
+campagne et **6,75 Gio** pour la demo.
+
+**Resultat (23 decembre 2026, secteur, budget 60 s, build CUDA 12.4,
+`answer_v6` + `evidence_check_v3`)** : 85 % de reponses sourcees (17/20),
+**100 % de citations attendues (20/20)**, **23/23 verifications soutenues
+(100 %)**, 5/5 photos soutenues, 15 % de clarifications, 0 refus, 0 depassement
+de budget, trois controles negatifs conformes. Q11 cite et verifie ses deux
+elements (`pa_proc_degagement p.2`, `t1` et `t4`) ; Q12 cite le scan
+`pa_manuel_scanne p.2` (`__ocr`) et Q15 la procedure scannee
+`asc_proc_scannee p.2` (`__ocr`). Latence : mediane 15,8 s, p95 20,5 s, maximum
+21,6 s (Q16), toutes sous 30 s. La demonstration `eval/demo_l3.json` est rejouee
+le 23 decembre sur secteur sous le meme plafond (`answer_v6`, ticket MC-01 cree
+apres approbation, double clic rejete). 114 tests passent ; ruff et mypy sont
+propres. La campagne du 18 decembre (24/25, p95 20,3 s) reste un historique.
+
+**Casse / ouvert.** Aucun echec bloquant. Les scans restent sensibles aux
+coquilles OCR (page 3 du corpus) ; sous 10 Gio, le serveur API interactif qui
+garde encodeurs et VLM ensemble ne tient pas et la campagne doit rester en deux
+phases.
+
+**Suivant.** Phase 6 : adaptation du reranker, puis etendre l'evaluation aux
+150 scenarios.

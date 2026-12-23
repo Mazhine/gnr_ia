@@ -56,7 +56,12 @@ class Rechercheur:
         chemin_bm25 = dossier_indexation / "bm25.json"
         if not chemin_bm25.is_file():
             raise IndexAbsent(f"modele BM25 absent : {chemin_bm25}")
-        self._bm25 = ModeleBM25.depuis_dict(json.loads(chemin_bm25.read_text(encoding="utf-8")))
+        try:
+            self._bm25 = ModeleBM25.depuis_dict(
+                json.loads(chemin_bm25.read_text(encoding="utf-8"))
+            )
+        except ValueError as erreur:
+            raise IndexAbsent(str(erreur)) from erreur
 
         chemin_rapport = dossier_indexation / "rapport_indexation.json"
         if chemin_rapport.is_file():
@@ -128,7 +133,9 @@ class Rechercheur:
             limit=PROFONDEUR_LISTE,
             with_payload=True,
         ).points
-        indices, valeurs = self._bm25.vecteur_requete(jetons(question))
+        indices, valeurs = self._bm25.vecteur_requete(
+            jetons(question, vocabulaire=self._bm25.idf)
+        )
         listes = [_convertir(dense)]
         if indices:
             sparse = self._cnx.query_points(

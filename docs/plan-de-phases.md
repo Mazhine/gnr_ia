@@ -318,14 +318,17 @@ les requêtes comme un technicien parlerait (« le voyant orange clignote au dé
 
 ### Phase 4 — Génération VLM, citations, sorties structurées *(4–5 j)*
 
-> **État au 18 décembre 2026 — livré (livrable 3).** Dossier de preuves scellé,
-> prompts YAML versionnés, schéma Pydantic strict, vérificateur structurel puis
-> de soutien, politique d'incertitude. Campagne officielle llama.cpp (GGUF
-> Q4_K_M, budget 60 s) sur 20 questions : 85 % de réponses sourcées, 90 % de
-> citations attendues, 24/25 citations soutenues (96 %, objectif ≥ 90 % tenu),
-> 5/5 questions photo soutenues, p95 20,3 s, 0 dépassement. La campagne nf4
-> précédente (22/28, 78,6 %, budget 1200 s) est archivée à côté. Détail dans
-> `docs/architecture-l3.md`, ADR 0008, ADR 0009 et `eval/metriques_reponses.json`.
+> **État au 23 décembre 2026 — livré (livrable 3).** Dossier de preuves scellé,
+> prompts YAML versionnés (`answer_v6`, `evidence_check_v3`, `visual_analysis_v2`),
+> schéma Pydantic strict, vérificateur structurel puis de soutien, politique
+> d'incertitude, BM25 v2. Campagne officielle llama.cpp (GGUF Q4_K_M, build
+> CUDA 12.4, budget 60 s, secteur, plafond mémoire 10 Gio) sur 20 questions :
+> 85 % de réponses sourcées (17/20), **100 % de citations attendues (20/20)**,
+> **23/23 citations soutenues (100 %, objectif ≥ 90 % tenu)**, 5/5 questions
+> photo soutenues, p95 20,5 s (médiane 15,8 s, max 21,6 s), pic 8,49 Gio,
+> 0 dépassement. La campagne nf4 précédente (22/28, 78,6 %, budget 1200 s) est
+> archivée à côté. Détail dans `docs/architecture-l3.md`, ADR 0008, ADR 0009 et
+> `eval/metriques_reponses.json`.
 
 **Objectif** : produire une réponse **sourcée et validée par schéma**, ou une abstention.
 
@@ -362,14 +365,15 @@ composant séparé, pas une consigne dans le prompt.
 
 ### Phase 5 — Workflow agentique, MCP, validation humaine, UI *(5–6 j)*
 
-> **État au 18 décembre 2026 — livré (livrable 3).** Graphe LangGraph avec une
+> **État au 23 décembre 2026 — livré (livrable 3).** Graphe LangGraph avec une
 > seule interruption d'approbation, serveur MCP FastMCP en Streamable HTTP,
 > autorisation revalidée côté service, jeton HMAC lié au contenu exact,
 > idempotence, audit JSONL de métadonnées, API FastAPI et interface Streamlit.
-> 108 tests couvrent les budgets, les accès, l'injection, l'approbation, le
+> 114 tests couvrent les budgets, les accès, l'injection, l'approbation, le
 > double clic et les jetons. Les trois contrôles négatifs de la campagne sont
 > conformes ; l'interruption de ticket est démontrée par les tests et
-> `scripts/demo_l3.py` (llama.cpp, budget 60 s, `eval/demo_l3.json`).
+> `scripts/demo_l3.py` (llama.cpp, budget 60 s, `answer_v6`, plafond mémoire
+> 10 Gio, pic 6,75 Gio, `eval/demo_l3.json` rejoué le 23 décembre 2026).
 
 **Objectif** : le parcours de démonstration complet, avec les garde-fous **dans le code**.
 

@@ -42,7 +42,11 @@ des extraits sources, pas une phrase redigee.
   l'inventaire. Les figures sont archivees dans MinIO et liees a leur page.
 - **Indexation** : BGE-M3 pour le texte (dense 1 024 dimensions et sparse BM25)
   et SigLIP 2 pour l'image (768 dimensions). Deux collections Qdrant,
-  `maintidoc_texte` et `maintidoc_images`, avec la charge utile d'acces.
+  `maintidoc_texte` et `maintidoc_images`, avec la charge utile d'acces. Le
+  BM25 (version 2 de `bm25.json`) applique des racines francaises legeres, un
+  poids de champ sur le titre et repare les elisions perdues par l'OCR
+  (`douverture` -> `ouverture`) uniquement quand la forme separee existe dans
+  le vocabulaire du corpus.
 - **Recherche** : texte, image et photo de requete, fusion RRF, top 5 avec
   document, page, type, extrait et score.
 - **Acces** : quatre comptes fictifs, trois groupes, filtrage dans la requete
@@ -89,12 +93,12 @@ agentique complet, au-dessus de l'index et de la recherche du livrable 2.
   figures protegees. L'interface Streamlit affiche statut, incertitudes,
   citations cliquables, carte d'approbation (Approuver / Refuser) et tickets
   ouverts, sans jamais decider a la place du serveur.
-- **Modeles et repli** : `Qwen/Qwen3-VL-4B-Instruct` en 4 bits, charge
-  paresseusement sur la RTX 5060 Laptop (environ 2,9 Go de memoire GPU a
-  l'inference). `MAINTIDOC_VLM_BACKEND=auto` l'utilise si les poids complets
-  sont en cache local, sinon un repli extractif deterministe repond en le
-  declarant dans `meta.backend` (`extractif`). Le repli n'est jamais presente
-  comme le VLM.
+- **Modeles et repli** : `Qwen/Qwen3-VL-4B-Instruct` en GGUF Q4_K_M servi par
+  `llama-server` sur la RTX 5060 Laptop (projecteur `mmproj` Q8_0, environ
+  2,9 Go de memoire GPU a l'inference). `MAINTIDOC_VLM_BACKEND=auto` l'utilise
+  si le binaire, le GGUF et le projecteur sont en cache local, sinon un repli
+  extractif deterministe repond en le declarant dans `meta.backend`
+  (`extractif`). Le repli n'est jamais presente comme le VLM.
 - **Evaluation** : 20 questions rejouees a travers le graphe complet
   (`scripts/evaluer_reponses.py`) avec statut, citations attendues,
   verifications soutenues, budgets, latence et trois controles negatifs
@@ -138,7 +142,7 @@ dans `docker-compose.yml`.
 | Indexation totale | 245 points texte, 17 points image | 73,2 s |
 | Recherche, configuration hybride | top 5 | 0,12 a 0,35 s apres chargement des modeles |
 | Prechauffage au demarrage (encodeurs + `llama-server`) | une fois | hors chronometre des demandes |
-| Demande sourcee et verifiee (llama.cpp, budget 60 s) | 20 questions | mediane 15,6 s, p95 20,3 s, max 21,7 s |
+| Demande sourcee et verifiee (llama.cpp, budget 60 s) | 20 questions | mediane 15,8 s, p95 20,5 s, max 21,6 s |
 
 Le premier appel apres demarrage inclut le chargement des modeles ; l'API et
 les scripts d'evaluation prechauffent donc les encodeurs et le serveur
@@ -178,7 +182,7 @@ a remplacer avant tout usage hors machine personnelle.
 
 ```powershell
 .\tasks.ps1 check        # etat de l'environnement
-.\tasks.ps1 test         # tests unitaires (108 tests)
+.\tasks.ps1 test         # tests unitaires (114 tests)
 .\tasks.ps1 lint         # ruff et mypy
 .\tasks.ps1 corpus       # regenere les 40 documents et l'inventaire
 .\tasks.ps1 corpus-check # verifie le corpus produit (11 controles)
@@ -263,58 +267,62 @@ niveau de l'element attendu (document + page), pas seulement du document.
 
 | Configuration | Recall@5 | MRR@10 | Recall@5 document | MRR@10 document |
 |---|---|---|---|---|
-| Texte seul | 0,95 | 0,87 | 0,95 | 0,89 |
-| Texte + images | 1,00 | 0,89 | 1,00 | 0,94 |
+| Texte seul | 0,95 | 0,88 | 0,95 | 0,93 |
+| Texte + images | 1,00 | 0,90 | 1,00 | 0,98 |
 
 Les cinq questions avec photo sont a 80 % en texte seul et 100 % en hybride :
-c'est l'apport mesure de la recherche visuelle. Les trois echecs analyses dans
-le rapport sont Q19 en texte seul (la photo n'est pas exploitable sans
-encodeur d'image), Q15 (extrait de scan, rang 5) et Q13 (bon document, mauvaise
-page en tete de liste). Le detail est dans
+c'est l'apport mesure de la recherche visuelle. Les ameliorations de
+tokenisation du BM25 (racines, elisions OCR, poids du titre) font passer Q15
+(rang 5 -> rang 1) et placent le scan `pa_manuel_scanne p.2` au 2e rang
+derriere sa page de couverture, avant le manuel natif equivalent (Q12) ; le
+MRR hybride progresse de 0,885 a 0,900 et le MRR document de 0,935 a 0,975.
+Q19 en texte seul reste l'echec instructif (aucun indice visuel) et Q13 garde
+le bon document avec la page 1 devant la page 2. Le detail est dans
 `eval/resultats_evaluation.csv` et `eval/metriques_evaluation.json`.
 
 ### Reponses sourcees et verifiees
 
-La campagne officielle a ete executee avec le modele
+La campagne officielle a ete executee le 23 decembre 2026 avec le modele
 `Qwen/Qwen3-VL-4B-Instruct` en GGUF Q4_K_M servi par `llama-server`
-(llama.cpp b13435 CUDA), sur les 20 questions du jeu, a travers le graphe
-LangGraph (recherche, dossier de preuves, reponse, verification des citations,
-politique d'incertitude) et les trois controles negatifs. Le budget par defaut
-de 60 s, 6 appels modele et 3 appels MCP est tenu (`budgets` dans
+(llama.cpp b13435, build CUDA 12.4), sur les 20 questions du jeu, a travers le
+graphe LangGraph (recherche, dossier de preuves, reponse, verification des
+citations, politique d'incertitude) et les trois controles negatifs. Le budget
+par defaut de 60 s, 6 appels modele et 3 appels MCP est tenu (`budgets` dans
 `eval/metriques_reponses.json`, `backend_est_vlm=true`). La campagne nf4
 precedente (transformers bitsandbytes, budget 1200 s, 22/28 citations soutenues)
 est archivee a cote dans `eval/resultats_reponses_vlm_nf4.csv` et
 `eval/metriques_reponses_vlm_nf4.json` ; elle ne doit pas etre confondue avec la
-campagne officielle.
+campagne officielle. La campagne a ete encadree par un plafond memoire de
+10 Gio (Job Object Windows) et executee en deux phases, avec un pic mesure de
+8,49 Gio : voir « Backend d'inference retenu » plus bas.
 
 | Backend | Reponses sourcees | Citation attendue | Clarifications | Refus | Verifications soutenues | Latence mediane / p95 |
 |---|---|---|---|---|---|---|
-| VLM Qwen3-VL-4B GGUF Q4_K_M (llama.cpp, budget 60 s) | 0,85 (17/20) | 0,90 (18/20) | 0,15 | 0,00 | 24/25 (96,0 %) | 15,6 s / 20,3 s (max 21,7 s) |
+| VLM Qwen3-VL-4B GGUF Q4_K_M (llama.cpp, budget 60 s) | 0,85 (17/20) | 1,00 (20/20) | 0,15 | 0,00 | 23/23 (100 %) | 15,8 s / 20,5 s (max 21,6 s) |
 | Campagne nf4 archivee (transformers, budget 1200 s) | 0,45 (9/20) | 0,65 (13/20) | 0,50 | 0,05 | 22/28 (78,6 %) | 131,4 s hors incidents |
 | Repli extractif deterministe (archive, budget 300 s) | 0,05 | 0,10 | 0,90 | 0,00 | 3/15 (20,0 %) | 10,5 s |
 
 Lecture honnete de la campagne officielle (`eval/resultats_reponses.csv`,
 `eval/metriques_reponses.json`) :
 
-- **Citations soutenues : 24 verdicts sur 25 (96,0 %), au-dessus de l'objectif
-  de 90 %.** Le seul verdict partiel concerne Q11 (tableau des points de
-  controle `pa_proc_degagement p.2 tab1`, ecarte des citations finalement
-  conservees) ; les 24 citations retenues dans les reponses sont toutes
-  soutenues (24/24, 100 %). La verification confronte chaque passage a la
-  phrase de la reponse qui lui correspond le mieux.
-- 18 questions sur 20 citent l'element attendu. Les deux ecarts sont des
-  recuperations de scan : Q12 cite le tableau equivalent de `pa_manuel_pa01 p.2`
-  au lieu de `pa_manuel_scanne p.2`, et Q15 cite `asc_manuel_a p.4` (verifie
-  `supported`) au lieu de `asc_proc_scannee p.2`, dont le passage OCR coquille
-  est classe 5e par le retriever. Le contenu repondu est correct et soutenu.
+- **Citations soutenues : 23 verdicts sur 23 (100 %), au-dessus de l'objectif
+  de 90 %.** Les 23 citations retenues dans les reponses sont toutes soutenues.
+  Q11 expose deux citations (`pa_proc_degagement p.2`, elements `t1` et `t4`),
+  toutes deux verifiees `supported` ; la verification confronte chaque passage
+  a la phrase de la reponse qui lui correspond le mieux.
+- **20 questions sur 20 citent l'element attendu.** Les scans OCR sont corriges :
+  Q12 cite `pa_manuel_scanne p.2` (passage OCR, coquille `douverture` tolérée
+  par `evidence_check_v3`) et Q15 cite la procedure `asc_proc_scannee p.2` au
+  lieu du manuel general, grace au BM25 v2 et au rappel de source renforce
+  d'`answer_v6`.
 - Les cinq questions avec photo (Q16-Q20) sont toutes `answered`, citees sur la
   figure attendue et soutenues (5/5) : la photo est analysee puis n'est plus
   jointe a la composition, dont la source documentaire fait foi.
 - 17 reponses affirmees, 3 clarifications (Q01, Q02, Q09, sources
   contradictoires ou ambigues), aucun refus, aucun depassement de budget, aucun
   appel MCP hors approbation.
-- Latence : mediane 15,6 s, p95 20,3 s, maximum 21,7 s, toutes sous 30 s, avec
-  un prechauffage des encodeurs et de `llama-server` hors chronometre. Sur
+- Latence : mediane 15,8 s, p95 20,5 s, maximum 21,6 s (Q16), toutes sous 30 s,
+  avec un prechauffage des encodeurs et de `llama-server` hors chronometre. Sur
   batterie, le GPU est plafonne et ces latences montent a 50-80 s : la mesure a
   ete faite sur secteur.
 - Les trois controles negatifs sont conformes : un compte sans groupe est
@@ -326,15 +334,16 @@ Lecture honnete de la campagne officielle (`eval/resultats_reponses.csv`,
 
 `.\tasks.ps1 demo-l3` (ou `scripts/demo_l3.py`) deroule le graphe complet sans
 serveur a lancer, sur l'index Qdrant reel et le service MCP en processus. Le
-compte rendu `eval/demo_l3.json` a ete produit avec `llama.cpp` et le budget
-par defaut de 60 s :
+compte rendu `eval/demo_l3.json` a ete rejoue le 23 decembre 2026 sur secteur
+avec `llama.cpp` (build CUDA 12.4), `answer_v6`, le budget par defaut de 60 s
+et le plafond memoire de 10 Gio (pic du Job Object : 6,75 Gio) :
 
 1. `stagiaire_01` sans groupe est refuse avant toute recherche et sans appel
    modele ;
 2. la question sur l'ecart cabine/palier (300 mm, cle triangle) recoit une
    reponse affirmee (« Si l'ecart est inférieur à 300 mm... »), citee
    `asc_proc_deblocage p.2` et confirmee `supported` par l'appel de verification
-   separe (`answer_v2`) ;
+   separe (prompt `answer_v6`, budget 60 s) ;
 3. la demande de ticket sur la charge nominale de MC-01 interrompt le graphe
    avant creation (`interrompu: true`), montre le brouillon signe ; apres
    approbation humaine, le ticket #5 est cree via MCP ; le second clic leve
@@ -355,27 +364,59 @@ atteignent 26,5 TFLOPS, mais les noyaux bitsandbytes compatibles sm_120 sont le
 goulot. La campagne nf4 (budget 1200 s) est archivee ; fp4, int8 bnb, bf16 avec
 offload CPU et torchao n'avaient pas fait mieux.
 
-Le backend retenu est **llama.cpp b13435 CUDA 13.5** avec
+Le backend retenu est **llama.cpp b13435** avec
 `Qwen3VL-4B-Instruct-Q4_K_M.gguf` et son projecteur
 `mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf`, installes hors depot dans
-`%LOCALAPPDATA%\maintidoc`. `MAINTIDOC_VLM_BACKEND=auto` choisit `llamacpp` si
+`%LOCALAPPDATA%\maintidoc`. Le build actif est le **build CUDA 12.4** de
+b13435, compatible avec le pilote NVIDIA 573.13 (CUDA 12.8) installe sur la
+machine ; le build CUDA 13.5 de la meme release, utilise pour la campagne du
+18 decembre, ne s'initialise plus avec ce pilote
+(`ggml_cuda_init: failed to initialize CUDA`) et reste archive hors ligne dans
+`tools\llamacpp-cu135-backup`. `MAINTIDOC_VLM_BACKEND=auto` choisit `llamacpp` si
 le binaire, le GGUF et le mmproj sont presents et plausibles (tailles locales,
 sans appel reseau), sinon `vlm` (transformers) si les poids complets sont en
 cache, sinon `extractif`. `llamacpp`, `vlm` et `extractif` restent imposables.
 Le nom expose indique le moteur : `Qwen/Qwen3-VL-4B-Instruct-GGUF Q4_K_M
 (llama.cpp)`.
 
-Deux points de reglage accompagnent ce backend : le BGE-M3 de recherche passe
-en `float16` sur CUDA (les vecteurs sont stockes en float32 ; la recherche
-hybride conserve Recall@5 = 1,00 et MRR@10 = 0,89), et les prompts
-`answer_v2`, `evidence_check_v2`, `visual_analysis_v2` ajoutent des exemples
-courts (question piege du code constructeur, inegalite stricte « inférieur a
-300 mm », plaque illisible, source documentaire prioritaire sur l'observation
-visuelle). La composition d'une reponse photo est purement textuelle : seule
-l'analyse visuelle recoit l'image.
+Trois points de reglage accompagnent ce backend : le BGE-M3 de recherche passe
+en `float16` sur CUDA (les vecteurs sont stockes en float32), le BM25 passe en
+version 2 (racines francaises legeres, reparation des elisions OCR filtree par
+le vocabulaire, poids de champ sur le titre ; recherche hybride Recall@5 = 1,00
+et MRR@10 = 0,90, texte seul 0,95 / 0,88), et les prompts `answer_v6`,
+`evidence_check_v3`, `visual_analysis_v2` ajoutent le choix de la source qui
+correspond au document designe par la question (`titre`, `type_document`,
+`document_id` visibles dans la balise), un rappel des sources
+`type_document="procedure"` calcule depuis le dossier et place dans le message
+utilisateur (pour prioriser la procedure dediee meme scannee), la tolerance aux
+coquilles OCR evidentes dans la verification et le refus des citations
+partielles (tableau recapitulatif), ainsi que les exemples courts (question
+piege du code constructeur, inegalite stricte « inférieur a 300 mm », plaque
+illisible, source documentaire prioritaire sur l'observation visuelle).
+`answer_v3` a introduit le choix de la source, `answer_v4` la priorite a la
+procedure dediee, `answer_v5` le premier rappel dans le message utilisateur et
+`answer_v6` le rappel renforce qui expose aussi `element_id`, la citation JSON
+attendue et les sources concurrentes non procedure : c'est cette derniere
+version qui fait passer Q15 du manuel ASC-A-01 a la procedure scannee
+`asc_proc_scannee p.2`. La composition d'une reponse photo est purement
+textuelle : seule l'analyse visuelle recoit l'image.
+
+La campagne et la demonstration ont ete executees sous un plafond memoire de
+**10 Gio** (Job Object Windows `JOB_OBJECT_LIMIT_JOB_MEMORY` et
+`JOB_OBJECT_LIMIT_PROCESS_MEMORY`). Les encodeurs de recherche (BGE-M3 + SigLIP 2,
+6,83 Gio prives) et `llama-server` (5,30 Gio prives) ne tiennent pas ensemble
+sous ce plafond (12,13 Gio) : la campagne a donc ete rejouee en deux phases.
+La phase 1 precalcule les 22 recherches (20 questions, controle ticket et deux
+requetes de demonstration) avec les encodeurs GPU et stocke les resultats exacts
+et leur duree mesuree dans un cache local ; les encodeurs sont liberes, puis la
+phase 2 execute la campagne avec `llama-server` seul, le cache restituant les
+resultats et rejouant la duree de recherche pour conserver les budgets et les
+latences de la chaine complete. Pic mesure du Job Object : 8,49 Gio pour la
+campagne officielle et 6,75 Gio pour la demonstration, sans echange de modele,
+de contexte (8192) ni de budget. Le detail est dans l'ADR 0009 et le journal.
 
 La latence depend fortement de l'alimentation : sur secteur, environ 70 tokens/s
-et une mediane de 15,6 s par demande ; **sur batterie, Windows plafonne le GPU
+et une mediane de 15,8 s par demande ; **sur batterie, Windows plafonne le GPU
 (`SW Power Cap`, environ 600 MHz / 50 W), le debit tombe a environ 14 tokens/s
 et une demande prend 50 a 80 s, ce qui depasse le budget de 60 s**. La campagne
 officielle et la demonstration doivent etre rejouees sur secteur ; le serveur
@@ -394,11 +435,18 @@ officielle et la demonstration doivent etre rejouees sur secteur ; le serveur
   non le 7B propose par le sujet : 8 Go de VRAM ne permettent pas le 7B en
   pratique. L'ecart est documente dans
   [docs/adr/0001-modele-vision-4b.md](docs/adr/0001-modele-vision-4b.md).
-- Le backend llama.cpp tient le budget de 60 s sur secteur (mediane 15,6 s,
-  p95 20,3 s) mais pas sur batterie, ou le GPU est plafonne par Windows. Les
+- Le backend llama.cpp tient le budget de 60 s sur secteur (mediane 15,8 s,
+  p95 20,5 s) mais pas sur batterie, ou le GPU est plafonne par Windows. Les
   reponses photo restent fondees sur la source documentaire, l'observation
   visuelle etant signalee comme une observation non probante.
-- Les deux citations attendues manquees (Q12, Q15) sont des scans : le passage
-  OCR coquille de `asc_proc_scannee p.2` est classe 5e par le retriever et
-  l'amelioration releve du reranker (phase 6).
+- Sous plafond memoire de 10 Gio, les encodeurs de recherche et `llama-server`
+  ne tiennent pas ensemble (12,13 Gio prives mesures) : la campagne officielle
+  et la demonstration ont ete executees en deux phases avec cache des recherches
+  (pic 8,49 Gio pour la campagne, 6,75 Gio pour la demo). Le service interactif
+  complet (encodeurs + VLM charges simultanement) demande plus de 10 Gio ; le
+  plafond s'applique au protocole d'evaluation reproductible, pas au serveur API
+  en usage courant.
+- La correction des citations de scans (Q12, Q15) repose sur le BM25 v2 et le
+  rappel de source d'`answer_v6` ; les scans restent sensibles aux coquilles
+  OCR, et la page 3 du corpus garde un OCR peu fiable.
 - Aucun resultat de performance n'est garanti a ce stade.

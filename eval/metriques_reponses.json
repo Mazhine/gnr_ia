@@ -2,19 +2,19 @@
   "global": {
     "n": 20,
     "reponse_sourcee": 0.85,
-    "citation_attendue": 0.9,
+    "citation_attendue": 1.0,
     "taux_clarification": 0.15,
     "taux_refus": 0.0,
-    "citations_moyennes": 1.2,
-    "verifications_moyennes": 1.25,
-    "verifications_soutenues": 24,
-    "verifications_totales": 25,
-    "appels_modele_moyens": 2.5,
+    "citations_moyennes": 1.15,
+    "verifications_moyennes": 1.15,
+    "verifications_soutenues": 23,
+    "verifications_totales": 23,
+    "appels_modele_moyens": 2.4,
     "appels_mcp_moyens": 0.05,
     "depassements_budget": 0,
     "interruptions": 0,
-    "latence_mediane_ms": 15637.9,
-    "latence_p95_ms": 20327.7
+    "latence_mediane_ms": 15816.8,
+    "latence_p95_ms": 20462.8
   },
   "par_type": {
     "ambigue": {
@@ -31,8 +31,8 @@
       "appels_mcp_moyens": 0.0,
       "depassements_budget": 0,
       "interruptions": 0,
-      "latence_mediane_ms": 16613.0,
-      "latence_p95_ms": 18824.1
+      "latence_mediane_ms": 17385.5,
+      "latence_p95_ms": 20128.0
     },
     "contradictoire": {
       "n": 2,
@@ -48,8 +48,8 @@
       "appels_mcp_moyens": 0.0,
       "depassements_budget": 0,
       "interruptions": 0,
-      "latence_mediane_ms": 15592.2,
-      "latence_p95_ms": 15674.8
+      "latence_mediane_ms": 15635.0,
+      "latence_p95_ms": 15970.4
     },
     "photo": {
       "n": 5,
@@ -65,25 +65,25 @@
       "appels_mcp_moyens": 0.0,
       "depassements_budget": 0,
       "interruptions": 0,
-      "latence_mediane_ms": 20204.5,
-      "latence_p95_ms": 21682.5
+      "latence_mediane_ms": 20135.8,
+      "latence_p95_ms": 21590.8
     },
     "texte": {
       "n": 11,
       "reponse_sourcee": 0.9090909090909091,
-      "citation_attendue": 0.8181818181818182,
+      "citation_attendue": 1.0,
       "taux_clarification": 0.09090909090909091,
       "taux_refus": 0.0,
-      "citations_moyennes": 1.1818181818181819,
-      "verifications_moyennes": 1.2727272727272727,
-      "verifications_soutenues": 13,
-      "verifications_totales": 14,
-      "appels_modele_moyens": 2.272727272727273,
+      "citations_moyennes": 1.0909090909090908,
+      "verifications_moyennes": 1.0909090909090908,
+      "verifications_soutenues": 12,
+      "verifications_totales": 12,
+      "appels_modele_moyens": 2.090909090909091,
       "appels_mcp_moyens": 0.09090909090909091,
       "depassements_budget": 0,
       "interruptions": 0,
-      "latence_mediane_ms": 14345.3,
-      "latence_p95_ms": 19037.9
+      "latence_mediane_ms": 14801.3,
+      "latence_p95_ms": 20462.8
     }
   },
   "backend": "vlm",

@@ -59,7 +59,7 @@
       "appels_mcp": 0,
       "backend": "vlm",
       "modele": "Qwen/Qwen3-VL-4B-Instruct-GGUF Q4_K_M (llama.cpp)",
-      "version_prompt": "answer_v2",
+      "version_prompt": "answer_v6",
       "etapes": [
         {
           "nom": "verifier_acces",
@@ -94,7 +94,7 @@
     "ticket_avec_approbation": {
       "interrompu_avant_approbation": true,
       "statut_reponse": "answered",
-      "reponse": "La charge nominale du monte-charge MC-01 est de 2000 kg. Cette valeur est indiquée dans le tableau des caractéristiques de l'appareil.",
+      "reponse": "La charge nominale du monte-charge MC-01 est de 2000 kg, comme indiqué dans le tableau des caractéristiques de l'appareil. Cette valeur est confirmée dans le manuel du monte-charge MC-01.",
       "incertitudes": [
         "L'historique d'interventions provient de l'outil MCP de démonstration.",
         "1 ticket(s) ouvert(s) existent déjà sur cet équipement."
@@ -145,23 +145,23 @@
         }
       ],
       "brouillon": {
-        "titre": "Demande de confirmation charge nominale MC-01",
-        "description": "Équipement : MC-01. Symptôme/demande : confirmation de la charge nominale. Document : asc_manuel_mc, page 2, tableau 1. La charge nominale est explicitement indiquée à 2000 kg. Rester à vérifier : aucune contradiction dans les documents ou dans les historiques d'interventions.",
+        "titre": "Demande de confirmation de la charge nominale du monte-charge MC-01",
+        "description": "Équipement : MC-01. Symptôme/demande : confirmation de la charge nominale. Document : manuel MC-01, page 2 (S2) et page 3 (S3). À vérifier : la charge nominale est bien indiquée à 2000 kg dans le manuel et qu'il n'y a pas de contradiction avec d'autres spécifications. Aucun diagnostic ou pièce à remplacer n'est requis.",
         "equipement_id": "MC-01",
-        "cle_idempotence": "497493da56e360dd8b780c4c0a78631c7c22767297b33098deb15f5ea1d55794"
+        "cle_idempotence": "47914a711cdbfe0eb3916e6ccbffd3fa6c017c7244cc01365e3bdd486e1f64ff"
       },
       "ticket": {
         "source": "mcp",
         "id": 5,
         "equipement_id": "MC-01",
-        "titre": "Demande de confirmation charge nominale MC-01",
-        "description": "Équipement : MC-01. Symptôme/demande : confirmation de la charge nominale. Document : asc_manuel_mc, page 2, tableau 1. La charge nominale est explicitement indiquée à 2000 kg. Rester à vérifier : aucune contradiction dans les documents ou dans les historiques d'interventions.",
+        "titre": "Demande de confirmation de la charge nominale du monte-charge MC-01",
+        "description": "Équipement : MC-01. Symptôme/demande : confirmation de la charge nominale. Document : manuel MC-01, page 2 (S2) et page 3 (S3). À vérifier : la charge nominale est bien indiquée à 2000 kg dans le manuel et qu'il n'y a pas de contradiction avec d'autres spécifications. Aucun diagnostic ou pièce à remplacer n'est requis.",
         "statut": "ouvert",
-        "cree_le": "2026-12-18T15:49:59+00:00",
+        "cree_le": "2026-12-23T14:20:08+00:00",
         "cree_par": "tech_asc_01",
         "deja_cree": false
       },
-      "second_clic": "DemandeDejaTraitee: demande-1797608983364396300",
+      "second_clic": "DemandeDejaTraitee: demande-1798035591097428800",
       "appels_mcp": 3
     },
     "hors_role": {
