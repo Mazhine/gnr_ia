@@ -1,0 +1,76 @@
+{
+  "accumulation_gradient": 4,
+  "adaptateur": {
+    "dossier": "C:\\Users\\mazin\\AppData\\Local\\maintidoc\\models\\bge-reranker-v2-m3-lora",
+    "fichiers": {
+      "README.md": {
+        "octets": 5170,
+        "sha256": "d70e91741b39254c067222ce160fbd773316cd5f031d6054af00e61916c47252"
+      },
+      "adapter_config.json": {
+        "octets": 1314,
+        "sha256": "541bb2b9cdb2b638e50ffc124da5cb29d7d2c2b06940df3a3399d751c5a7917e"
+      },
+      "adapter_model.safetensors": {
+        "octets": 16298794,
+        "sha256": "0c2b0f78bb899fec93bb413ae3a877ecf9d8c2fc699409d8229546d6884261de"
+      }
+    },
+    "octets": 16305278,
+    "sha256": "aac8d82fff7d94fb22a79cb6ded054c72d33f3a15362b35e0c58f43535a890a1"
+  },
+  "batch_effectif": 32,
+  "batch_size": 8,
+  "checkpointing_activation": true,
+  "cibles_lora": [
+    "query",
+    "key",
+    "value",
+    "attention.output.dense",
+    "intermediate.dense",
+    "output.dense"
+  ],
+  "comptes_splits": {
+    "test": 308,
+    "train": 476,
+    "val": 109
+  },
+  "dtype": "bfloat16",
+  "duree_entrainement_s": 480.23,
+  "epochs": 3,
+  "lora_alpha": 16,
+  "lora_dropout": 0.1,
+  "lora_r": 8,
+  "lr": 2e-05,
+  "max_length": 512,
+  "meilleur_epoch": 3,
+  "meilleure_perte_val": 0.06569242421716179,
+  "meilleures_metriques_val": {
+    "exactitude_paire_val": 0.98165,
+    "marge_moyenne_val": 6.84735,
+    "mrr_10_val": 0.99083,
+    "ndcg_5_val": 0.99323,
+    "perte_val": 0.06569
+  },
+  "methode": "LoRA (PEFT), tete de classification gelee",
+  "mlflow_run_id": "c14603c4435f4879b4151b9aead48c92",
+  "modele_base": "BAAI/bge-reranker-v2-m3",
+  "modules_sauvegardes": [],
+  "parametres_entrainables": 4589569,
+  "parametres_total": 572345346,
+  "perte": "softplus(score_negatif - score_positif).mean()",
+  "plafond_ram_gio": 10.0,
+  "planificateur": "warmup 10 % puis cosinus, lr minimal 5 %",
+  "ram_pic_gio": 7.56,
+  "seed": 42,
+  "sha256_triplets": "41d328cf3f22b467a6b6e13fb66ed3a77004e2de115be3011dc0fe3db63a6e92",
+  "tete_entrainable": false,
+  "triplets": "ft\\triples.jsonl",
+  "versions": {
+    "mlflow": "3.19.0",
+    "peft": "0.22.0",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.24.0"
+  },
+  "vram_pic_mo": 2177.7
+}

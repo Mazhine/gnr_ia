@@ -107,7 +107,14 @@ def lire_questions(chemin: Path) -> list[Question]:
 def construire_agent(parametres: Settings) -> tuple[AgentMaintiDoc, dict[str, str]]:
     annuaire = AnnuaireUtilisateurs()
     parametres.ensure_dirs()
-    rechercheur = Rechercheur(parametres.qdrant_url, parametres.data_dir / "indexation", annuaire)
+    rechercheur = Rechercheur(
+        parametres.qdrant_url,
+        parametres.data_dir / "indexation",
+        annuaire,
+        reranker=parametres.reranker,
+        adaptateur_reranker=parametres.reranker_adaptateur_effectif,
+        modele_reranker=parametres.reranker_modele,
+    )
     dossier_figures = parametres.data_dir / "extraction" / "figures"
     constructeur = ConstructeurContexte(dossier_figures=dossier_figures)
     modele = creer_modele(parametres)

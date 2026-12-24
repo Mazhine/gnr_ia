@@ -125,7 +125,12 @@ def creer_app(
         if app.state.rechercheur is None:
             try:
                 app.state.rechercheur = Rechercheur(
-                    parametres.qdrant_url, parametres.data_dir / "indexation", annuaire
+                    parametres.qdrant_url,
+                    parametres.data_dir / "indexation",
+                    annuaire,
+                    reranker=parametres.reranker,
+                    adaptateur_reranker=parametres.reranker_adaptateur_effectif,
+                    modele_reranker=parametres.reranker_modele,
                 )
             except Exception as erreur:
                 app.state.erreur_index = str(erreur)

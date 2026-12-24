@@ -55,6 +55,9 @@ Taches disponibles :
   mcp          Lance le serveur MCP de maintenance sur 127.0.0.1:8765
   eval-reponses Evalue les 20 questions en reponses sourcees et verifiees
   demo-l3      Deroule la demonstration L3 en processus (sans serveur)
+  gen-dataset  Genere les triplets et splits d'adaptation du reranker (phase 6)
+  entrainer-reranker  Entraine l'adaptateur LoRA et journalise le run dans MLflow
+  eval-reranker Compare sans reranker / origine / adapte sur le split test
   livrable-l2  Assemble le ZIP du livrable 2
   infra-up     Demarre Qdrant, PostgreSQL, MinIO et MLflow (Docker Desktop requis)
   infra-down   Arrete l'infrastructure
@@ -116,6 +119,12 @@ Taches disponibles :
     "eval-reponses" = { & $Python -m scripts.evaluer_reponses }
 
     "demo-l3"    = { & $Python -m scripts.demo_l3 }
+
+    "gen-dataset" = { & $Python -m scripts.gen_dataset_reranker }
+
+    "entrainer-reranker" = { & $Python -m scripts.entrainer_reranker }
+
+    "eval-reranker" = { & $Python -m scripts.evaluer_reranker }
 
     "livrable-l2" = { & $Python -m scripts.build_livrable_l2 }
 

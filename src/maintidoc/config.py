@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     llamacpp_threads: int = 8
     llamacpp_timeout_demarrage: float = 120.0
 
+    # Reranker cross-encoder : aucun (fusion RRF seule, defaut pour ne pas
+    # changer le comportement tant que l'adaptation n'est pas activee),
+    # origine (BGE-reranker-v2-m3 non adapte) ou adapte (base + LoRA).
+    reranker: str = "aucun"
+    reranker_modele: str = "BAAI/bge-reranker-v2-m3"
+    reranker_adaptateur: Path | None = None
+
     # Plafonds par demande, appliques par le code (generation/budgets.py). Les
     # valeurs par defaut sont celles du cahier des charges ; elles sont
     # configurables pour les evaluations ou un VLM local plus lent.
@@ -107,6 +114,20 @@ class Settings(BaseSettings):
     def llamacpp_models_dir(self) -> Path:
         """Poids GGUF du VLM et projecteur multimodal."""
         return self.models_dir / "qwen3vl-gguf"
+
+    @property
+    def reranker_adaptateur_effectif(self) -> Path | None:
+        """Adaptateur LoRA utilise en mode ``adapte``.
+
+        Un chemin explicite (``MAINTIDOC_RERANKER_ADAPTATEUR``) prime ; sinon
+        l'adaptateur entraine est cherche dans le dossier de modeles hors
+        depot, jamais dans Git.
+        """
+        if self.reranker_adaptateur is not None:
+            return self.reranker_adaptateur
+        if self.reranker == "adapte":
+            return self.models_dir / "bge-reranker-v2-m3-lora"
+        return None
 
     @property
     def llamacpp_pret(self) -> bool:

@@ -249,7 +249,13 @@ def main(argv: list[str] | None = None) -> int:
 
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
     parametres = get_settings()
-    rechercheur = Rechercheur(parametres.qdrant_url, parametres.data_dir / "indexation")
+    rechercheur = Rechercheur(
+        parametres.qdrant_url,
+        parametres.data_dir / "indexation",
+        reranker=parametres.reranker,
+        adaptateur_reranker=parametres.reranker_adaptateur_effectif,
+        modele_reranker=parametres.reranker_modele,
+    )
     questions = lire_questions(arguments.questions)
 
     lignes = evaluer(rechercheur, questions, arguments.limite)

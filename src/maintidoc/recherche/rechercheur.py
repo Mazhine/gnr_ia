@@ -25,6 +25,8 @@ from maintidoc.indexation import qdrant as depot
 from maintidoc.indexation.modeles import EncodeurTexte, EncodeurVision, creer_encodeur_vision
 from maintidoc.indexation.sparse import ModeleBM25, jetons
 from maintidoc.recherche.fusion import Resultat, fusion_rrf
+from maintidoc.recherche.reranker import MODES as MODES_RERANKER
+from maintidoc.recherche.reranker import NOM_MODELE, Reranker
 
 CONFIGURATIONS = ("texte", "hybride")
 PROFONDEUR_LISTE = 20
@@ -33,6 +35,10 @@ PROFONDEUR_LISTE = 20
 # question peut passer devant le passage attendu. Le poids reduit leur
 # influence sans les supprimer. Il est fixe une fois, pas regle par question.
 POIDS_LISTES_IMAGES = 0.5
+# Nombre de candidats issus de la fusion RRF soumis au reranker. 50 couvre
+# les rangs mines (5 a 50) et toute la profondeur utile pour une limite de 5.
+PROFONDEUR_RERANKING = 50
+PROFONDEUR_MINAGE = 50
 
 
 class IndexAbsent(RuntimeError):
@@ -47,11 +53,20 @@ class Rechercheur:
         annuaire: AnnuaireUtilisateurs | None = None,
         encodeur_vision: str | None = None,
         appareil: str = "cuda",
+        reranker: str = "aucun",
+        adaptateur_reranker: Path | None = None,
+        modele_reranker: str = NOM_MODELE,
     ) -> None:
+        if reranker not in MODES_RERANKER:
+            raise ValueError(f"mode de reranker inconnu : {reranker}")
         self._annuaire = annuaire or AnnuaireUtilisateurs()
         self._cnx = depot.client(qdrant_url)
         self._dossier = dossier_indexation
         self._appareil = appareil
+        self._mode_reranker = reranker
+        self._adaptateur_reranker = adaptateur_reranker
+        self._modele_reranker = modele_reranker
+        self._reranker: Reranker | None = None
 
         chemin_bm25 = dossier_indexation / "bm25.json"
         if not chemin_bm25.is_file():
@@ -79,14 +94,49 @@ class Rechercheur:
         # evite deux allocations CUDA concurrentes sur 8 Go.
         self._verrou = threading.Lock()
 
+    def liberer(self) -> None:
+        """Libere les encodeurs et le reranker charges (fin de campagne)."""
+        with self._verrou:
+            self._texte.liberer()
+            if self._vision is not None:
+                self._vision.liberer()
+                self._vision = None
+            if self._reranker is not None:
+                self._reranker.liberer()
+                self._reranker = None
+
     @property
     def encodeur_vision(self) -> EncodeurVision:
         if self._vision is None:
             self._vision = creer_encodeur_vision(self._cle_vision, appareil=self._appareil)
         return self._vision
 
+    @property
+    def mode_reranker(self) -> str:
+        return self._mode_reranker
+
+    def _obtenir_reranker(self, mode: str) -> Reranker:
+        """Charge le reranker demande, en liberant le precedent.
+
+        On ne garde qu'un seul cross-encoder a la fois : basculer entre
+        ``origine`` et ``adapte`` pendant l'evaluation ne doit pas empiler
+        deux bases de 1,1 Go sur la carte.
+        """
+        if self._reranker is not None and self._reranker.mode == mode:
+            return self._reranker
+        if self._reranker is not None:
+            self._reranker.liberer()
+            self._reranker = None
+        self._reranker = Reranker(
+            mode=mode,
+            adaptateur=self._adaptateur_reranker,
+            modele=self._modele_reranker,
+            appareil=self._appareil,
+        )
+        return self._reranker
+
     def precharger(self) -> None:
-        """Charge les encodeurs texte et vision hors d'une demande.
+        """Charge les encodeurs (et le reranker actif) hors d'une demande.
 
         Le chargement initial des poids prend des dizaines de secondes. Le
         faire au demarrage evite que la premiere question, chronometree sur
@@ -95,6 +145,8 @@ class Rechercheur:
         with self._verrou:
             self._texte.encoder([" "])
             self.encodeur_vision.preparer()
+            if self._mode_reranker != "aucun":
+                self._obtenir_reranker(self._mode_reranker)._charger()
 
     def rechercher(
         self,
@@ -103,9 +155,14 @@ class Rechercheur:
         photo: bytes | None = None,
         limite: int = 5,
         configuration: str = "hybride",
+        *,
+        mode_reranker: str | None = None,
     ) -> list[Resultat]:
         if configuration not in CONFIGURATIONS:
             raise ValueError(f"configuration inconnue : {configuration}")
+        mode = self._mode_reranker if mode_reranker is None else mode_reranker
+        if mode not in MODES_RERANKER:
+            raise ValueError(f"mode de reranker inconnu : {mode}")
         if not question.strip() and photo is None:
             return []
 
@@ -121,16 +178,52 @@ class Rechercheur:
                 listes.extend(listes_images)
                 poids.extend([POIDS_LISTES_IMAGES] * len(listes_images))
             fusion = fusion_rrf(listes, poids=poids)
+            if mode != "aucun" and question.strip():
+                candidats = fusion[:PROFONDEUR_RERANKING]
+                fusion = self._obtenir_reranker(mode).reclasser(question, candidats)
         return fusion[:limite]
 
-    def _listes_texte(self, question: str, filtre: models.Filter) -> list[list[Resultat]]:
+    def rechercher_pour_minage(
+        self,
+        question: str,
+        documents: set[str],
+        profondeur: int = PROFONDEUR_MINAGE,
+    ) -> list[Resultat]:
+        """Recherche hybride texte restreinte a un ensemble de documents.
+
+        Reserve a la construction hors ligne du jeu de paires : les negatifs
+        d'un ensemble ne doivent jamais provenir d'un autre ensemble. La
+        recherche est la meme que celle de production (dense BGE-M3 + BM25,
+        fusion RRF, sans listes image ni reranker) mais filtree sur les seuls
+        documents de l'ensemble et montee a ``profondeur`` resultats.
+        """
+        if not question.strip() or not documents:
+            return []
+        filtre = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="document_id",
+                    match=models.MatchAny(any=sorted(documents)),
+                )
+            ]
+        )
+        with self._verrou:
+            listes = self._listes_texte(question, filtre, profondeur=profondeur)
+            return fusion_rrf(listes)[:profondeur]
+
+    def _listes_texte(
+        self,
+        question: str,
+        filtre: models.Filter,
+        profondeur: int = PROFONDEUR_LISTE,
+    ) -> list[list[Resultat]]:
         vecteur = self._texte.encoder([question])[0]
         dense = self._cnx.query_points(
             depot.COLLECTION_TEXTE,
             query=vecteur.tolist(),
             using=depot.VECTEUR_DENSE,
             query_filter=filtre,
-            limit=PROFONDEUR_LISTE,
+            limit=profondeur,
             with_payload=True,
         ).points
         indices, valeurs = self._bm25.vecteur_requete(
@@ -143,7 +236,7 @@ class Rechercheur:
                 query=models.SparseVector(indices=indices, values=valeurs),
                 using=depot.VECTEUR_SPARSE,
                 query_filter=filtre,
-                limit=PROFONDEUR_LISTE,
+                limit=profondeur,
                 with_payload=True,
             ).points
             listes.append(_convertir(sparse))

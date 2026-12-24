@@ -1,0 +1,20 @@
+{
+  "dossier": "C:\\Users\\mazin\\AppData\\Local\\maintidoc\\models\\bge-reranker-v2-m3-lora",
+  "fichiers": {
+    "README.md": {
+      "octets": 5170,
+      "sha256": "d70e91741b39254c067222ce160fbd773316cd5f031d6054af00e61916c47252"
+    },
+    "adapter_config.json": {
+      "octets": 1314,
+      "sha256": "541bb2b9cdb2b638e50ffc124da5cb29d7d2c2b06940df3a3399d751c5a7917e"
+    },
+    "adapter_model.safetensors": {
+      "octets": 16298794,
+      "sha256": "0c2b0f78bb899fec93bb413ae3a877ecf9d8c2fc699409d8229546d6884261de"
+    }
+  },
+  "mlflow_run_id": "c14603c4435f4879b4151b9aead48c92",
+  "octets": 16305278,
+  "sha256": "aac8d82fff7d94fb22a79cb6ded054c72d33f3a15362b35e0c58f43535a890a1"
+}

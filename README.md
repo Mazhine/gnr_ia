@@ -19,7 +19,7 @@ remplace ni les procedures de securite ni un technicien habilite.
 | 3 — Indexation et recherche | termine (livrable 2) |
 | 4 — Generation et citations | termine (livrable 3) |
 | 5 — Agent, MCP, validation humaine | termine (livrable 3) |
-| 6 — Adaptation du reranker | a venir |
+| 6 — Adaptation du reranker | termine (livrable 4) |
 | 7 — Evaluation et securite | partiel : retrieval (L2), reponses et controles d'acces/injection/approbation (L3) |
 | 8 — Deploiement et demonstration | partiel : API, UI, MCP et demo en processus ; conteneurs applicatifs a venir |
 
@@ -110,6 +110,65 @@ Les decisions sont dans les ADR
 [0007](docs/adr/0007-mcp-et-approbation-humaine.md) et
 [0008](docs/adr/0008-generation-sourcee-et-verification.md).
 
+## Livrable 4 — ce qui est livre
+
+Le livrable 4 adapte par **LoRA** le reranker cross-encoder
+`BAAI/bge-reranker-v2-m3` (568 M de parametres) et compare, sur un meme jeu de
+test, la recherche sans reranker, avec le modele d'origine et avec l'adaptateur.
+
+- **Jeu d'entrainement** : 893 triplets `(requete, positif, negatif difficile)`
+  generes par `scripts/gen_dataset_reranker.py` (graine fixe), partition
+  **train 476 / val 109 / test 308** par document en rotation sur les types et
+  familles, groupes de documents proches conserves dans un meme ensemble,
+  aucun `doc_id` partage entre deux ensembles. Les negatifs sont mines aux
+  rangs 5 a 50 de la recherche hybride restreinte au split (meme famille, autre
+  equipement, Jaccard < 0,75). Un echantillon de 150 paires est controle
+  **automatiquement** (documents distincts, rang, Jaccard), pas relu a la main ;
+  detail dans `docs/ft_dataset_card.md`.
+- **Entrainement** : LoRA `r=8`, `alpha=16`, dropout 0,1, cibles projections
+  d'attention et couches denses, **tete de classification gelee** ; `lr=2e-5`,
+  warmup 10 % puis cosinus, 3 epochs, `batch_size=8`, accumulation 4,
+  `max_length=512`, bfloat16, checkpointing d'activation, graine 42. Run sous
+  Job Object Windows plafonne a **10 Gio** : pic 7,56 Gio de RAM et 2 178 Mo de
+  VRAM, 480,2 s. 4 589 569 parametres entrainables sur 572 345 346 (0,80 %).
+  L'adaptateur (16,3 Mo) vit **hors depot** dans
+  `%LOCALAPPDATA%\maintidoc\models\bge-reranker-v2-m3-lora`, reference par
+  SHA-256 `aac8d82f…` dans `ft/adaptateur.json`, `ft/config_entrainement.json`
+  et `eval/metriques_reranker.json`. Run MLflow d'entrainement
+  `c14603c4…` (experience `maintidoc-reranker-lora`).
+- **Comparaison** : meme harnais (`scripts/evaluer_reranker.py`) et memes 50
+  candidats par requete pour `aucun`, `origine` et `adapte` sur les 308
+  requetes du split test ; sorties `eval/resultats_reranker.csv` et
+  `eval/metriques_reranker.json`, run MLflow `b76126b4…` (experience
+  `maintidoc-reranker-eval`).
+
+| Mode | nDCG@5 | MRR@10 | Recall@5 | Latence moyenne |
+|---|---:|---:|---:|---:|
+| aucun (fusion RRF) | 0,6498 | 0,5798 | 0,8929 | 167,5 ms |
+| origine | 0,7794 | 0,7275 | 0,9545 | 513,3 ms |
+| **adapte** | **0,7976** | **0,7467** | **0,9643** | 828,7 ms |
+
+Lecture honnete : l'adaptateur ameliore le modele d'origine de +0,018 nDCG@5,
++0,019 MRR@10 et +0,010 Recall@5 ; le rang moyen passe de 1,977 a 1,860. Le
+gain est reel mais modeste, et il cache une **regression sur les fiches de
+securite** (nDCG@5 0,822 contre 0,867 sans reranker) ainsi qu'un surcout de
+latence (adaptateur non fusionne). Sur les 20 questions L3 rejouees dans le
+graphe complet, le mode `adapte` n'ameliore pas la qualite des reponses finales
+par rapport a `aucun` (17/20 reponses sourcees, 18/20 citations attendues
+contre 20/20, 22/23 verifications soutenues contre 23/23) ; `origine` fait
+moins bien (16/20, 18/20, 23/26). En consequence, **le reranker reste desactive
+par defaut** (`MAINTIDOC_RERANKER=aucun`) ; `adapte` est disponible en option
+via `MAINTIDOC_RERANKER=adapte` (`MAINTIDOC_RERANKER_ADAPTATEUR` pour surcharger
+le chemin). Detail complet dans `docs/reranker_results.md` et l'ADR
+[0005](docs/adr/0005-reranker-lora.md). Un premier essai (`r=16`, `lr=1e-4`,
+tete entrainable, ancienne partition) avait ete ecarte apres avoir degrade le
+nDCG@5 sous celui du modele d'origine.
+
+Reproduction : `.\tasks.ps1 gen-dataset`, puis `.\tasks.ps1
+entrainer-reranker`, puis `.\tasks.ps1 eval-reranker` (serveur MLflow actif,
+`MAINTIDOC_QDRANT_URL=http://127.0.0.1:6333` recommande pour eviter environ 2 s
+par requete Qdrant dues a la resolution IPv6 de `localhost`).
+
 ## Modeles et versions
 
 | Composant | Version / identifiant | Role |
@@ -127,6 +186,7 @@ Les decisions sont dans les ADR
 | Agent | LangGraph 1.3 | Graphe, interruption d'approbation, budgets |
 | MCP | `mcp` 1.30 (FastMCP, Streamable HTTP) | Historique, tickets, creation idempotente |
 | Repli | `ModeleExtractif` | Reponse extractive deterministe si le VLM est absent |
+| Reranker | `BAAI/bge-reranker-v2-m3` + LoRA `r=8` (hors depot) | Reclassement cross-encoder, optionnel (`aucun` par defaut) |
 
 Le miroir MinIO `pgsty` est le seul ecart d'image du compose : les images
 officielles MinIO ne sont plus tirables publiquement. Le choix est commente
@@ -143,6 +203,8 @@ dans `docker-compose.yml`.
 | Recherche, configuration hybride | top 5 | 0,12 a 0,35 s apres chargement des modeles |
 | Prechauffage au demarrage (encodeurs + `llama-server`) | une fois | hors chronometre des demandes |
 | Demande sourcee et verifiee (llama.cpp, budget 60 s) | 20 questions | mediane 15,8 s, p95 20,5 s, max 21,6 s |
+| Adaptation LoRA du reranker | 893 triplets, 3 epochs | 480,2 s (pic 7,56 Gio RAM, 2 178 Mo VRAM) |
+| Reclassement reranker (50 candidats) | par requete | 513 ms (origine) / 829 ms (adapte) en moyenne |
 
 Le premier appel apres demarrage inclut le chargement des modeles ; l'API et
 les scripts d'evaluation prechauffent donc les encodeurs et le serveur
@@ -182,7 +244,7 @@ a remplacer avant tout usage hors machine personnelle.
 
 ```powershell
 .\tasks.ps1 check        # etat de l'environnement
-.\tasks.ps1 test         # tests unitaires (114 tests)
+.\tasks.ps1 test         # tests unitaires (125 tests)
 .\tasks.ps1 lint         # ruff et mypy
 .\tasks.ps1 corpus       # regenere les 40 documents et l'inventaire
 .\tasks.ps1 corpus-check # verifie le corpus produit (11 controles)
@@ -197,6 +259,9 @@ a remplacer avant tout usage hors machine personnelle.
 .\tasks.ps1 mcp          # serveur MCP de maintenance sur http://127.0.0.1:8765
 .\tasks.ps1 eval-reponses # evaluation des 20 questions en reponses sourcees (auto : llama.cpp s'il est installe)
 .\tasks.ps1 demo-l3      # demonstration L3 en processus (sans serveur)
+.\tasks.ps1 gen-dataset  # genere les triplets et splits du reranker (phase 6)
+.\tasks.ps1 entrainer-reranker # entraine l'adaptateur LoRA (GPU, MLflow, plafond 10 Gio)
+.\tasks.ps1 eval-reranker # compare sans reranker / origine / adapte sur le test
 # Forcer un backend (auto | llamacpp | vlm | extractif) ou surcharger un budget :
 $env:MAINTIDOC_VLM_BACKEND = "llamacpp"
 $env:MAINTIDOC_BUDGET_SECONDES = 60
@@ -246,6 +311,7 @@ config/          comptes et groupes d'acces
 corpus/          inventaire, prompts, documents PDF et images sources
 docs/            plan, perimetre, ADR, journal, veille, livrables
 eval/            questions de test, photos de requete, benchmark, resultats
+ft/              triplets, splits et references de l'adaptation du reranker
 scripts/         generation du corpus, ingestion, evaluation, rapports
 src/maintidoc/   ingestion, indexation, recherche, acces, API, UI
 tests/           tests unitaires et tests d'acces sur index reel
@@ -449,4 +515,12 @@ officielle et la demonstration doivent etre rejouees sur secteur ; le serveur
 - La correction des citations de scans (Q12, Q15) repose sur le BM25 v2 et le
   rappel de source d'`answer_v6` ; les scans restent sensibles aux coquilles
   OCR, et la page 3 du corpus garde un OCR peu fiable.
+- Le reranker adapte n'est pas active par defaut : sur 308 requetes de test il
+  gagne +0,018 nDCG@5 sur le modele d'origine, mais degrade les fiches de
+  securite et ne montre pas de gain sur les 20 reponses finales L3 (18/20
+  citations attendues, 22/23 verifications soutenues). L'adaptateur n'est pas
+  fusionne dans les poids de base, d'ou un surcout de latence.
+- Le jeu de triplets (893, questions derivees des passages) et l'echantillon de
+  150 paires (controle automatique) ne remplacent pas une annotation humaine ;
+  les limites sont detaillees dans `docs/ft_dataset_card.md`.
 - Aucun resultat de performance n'est garanti a ce stade.

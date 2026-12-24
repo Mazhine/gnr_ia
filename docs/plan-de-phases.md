@@ -410,6 +410,25 @@ refus d'une création sans approbation.
 
 ### Phase 6 — Fine-tuning du reranker *(4–5 j)*
 
+> **État au 24 décembre 2026 — livré (livrable 4).** Jeu de **893 triplets**
+> (`train 476` / `val 109` / `test 308`) généré par script, partition par
+> document en rotation sur les types et familles, groupes de documents proches
+> conservés dans un même ensemble, aucun `doc_id` partagé ; négatifs minés aux
+> rangs 5 à 50 de la recherche hybride restreinte au split (même famille, autre
+> équipement, Jaccard < 0,75), échantillon de 150 paires contrôlé
+> automatiquement. Adaptation **LoRA** (`r=8`, `alpha=16`, dropout 0,1, tête
+> gelée, `lr=2e-5`, 3 epochs, `batch_size=8`, accumulation 4, `max_length=512`,
+> bfloat16, checkpointing d'activation) sous plafond 10 Gio : pic 7,56 Gio RAM,
+> 2 178 Mo VRAM, 480 s. Comparaison des trois modes sur le même jeu de test
+> (308 requêtes, 50 candidats communs) : nDCG@5 `0,6498` (aucun) → `0,7794`
+> (origine) → **`0,7976` (adapté)** ; MRR@10 `0,5798` → `0,7275` → **`0,7467`** ;
+> Recall@5 `0,8929` → `0,9545` → **`0,9643`**. L'adapté améliore l'origine de
+> +0,018 nDCG@5 et +0,019 MRR@10, avec une régression locale sur les fiches de
+> sécurité (0,822 contre 0,867 sans reranker). Adaptateur hors dépôt référencé
+> par SHA-256 `aac8d82f…` ; runs MLflow `c14603c4…` (entraînement) et
+> `b76126b4…` (évaluation). Détail : `docs/ft_dataset_card.md`,
+> `docs/reranker_results.md`, ADR 0005.
+
 **Objectif** : une expérimentation **mesurable** sur un composant ciblé, avec un résultat honnête
 (y compris s'il est négatif).
 

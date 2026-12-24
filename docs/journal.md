@@ -205,3 +205,81 @@ phases.
 
 **Suivant.** Phase 6 : adaptation du reranker, puis etendre l'evaluation aux
 150 scenarios.
+
+---
+
+## 2026-12-24 - Phase 6 : adaptation LoRA du reranker BGE-reranker-v2-m3
+
+**Fait.** Jeu de triplets genere par `scripts/gen_dataset_reranker.py` : **893
+triplets** `(requete, positif, negatif difficile)` issus de la recherche
+hybride restreinte au split, partition **train 476 / val 109 / test 308** par
+document en rotation sur les types et familles, groupes de documents proches
+(`DOCUMENTS_PROCHES`) conserves dans un meme ensemble, aucun `doc_id` partage.
+Negatifs mines aux rangs 5 a 50 (min 5, mediane 21, max 50), meme famille ou
+autre equipement, Jaccard < 0,75 (moyenne 0,166, max 0,74) ; 0 doublon, 0
+triplet sans negatif. Echantillon de 150 paires controle **automatiquement**
+(`ft/verification_echantillon.csv`) : ce n'est pas une revue humaine. Fiche
+`docs/ft_dataset_card.md`.
+
+Adaptation **LoRA** (`r=8`, `alpha=16`, dropout 0,1, cibles `query`, `key`,
+`value`, `attention.output.dense`, `intermediate.dense`, `output.dense`,
+**tete de classification gelee**), `lr=2e-5`, warmup 10 % puis cosinus, 3
+epochs, `batch_size=8`, accumulation 4, `max_length=512`, bfloat16,
+checkpointing d'activation, graine 42, perte par paire
+`softplus(score_negatif - score_positif)`. Run sous Job Object plafonne a
+**10 Gio** : pic **7,56 Gio** de RAM et **2 178 Mo** de VRAM, 480,2 s (epochs
+263,8 / 93,6 / 92,6 s), 4 589 569 parametres entrainables sur 572 345 346
+(0,80 %). Adaptateur dans `%LOCALAPPDATA%\maintidoc\models\bge-reranker-v2-m3-lora`
+(16 305 278 octets, SHA-256
+`aac8d82fff7d94fb22a79cb6ded054c72d33f3a15362b35e0c58f43535a890a1`), hors depot,
+reference dans `ft/adaptateur.json` et `ft/config_entrainement.json` ; run
+MLflow `c14603c4435f4879b4151b9aead48c92` (experience
+`maintidoc-reranker-lora`). Un premier essai (`r=16`, `lr=1e-4`, tete
+entrainable, ancienne partition, SHA `740c8b7e...`) avait donne un nDCG@5
+adapte (0,731) inferieur a l'origine (0,812) : ecarte et documente.
+
+**Evaluation officielle** (`scripts/evaluer_reranker.py`, split test, 308
+requetes, 50 candidats communs recuperes une seule fois par requete,
+`MAINTIDOC_QDRANT_URL=http://127.0.0.1:6333`, Job Object 10 Gio, pic 7,25 Gio ;
+run MLflow `b76126b47d7e41df9cfce0a873568338`, experience
+`maintidoc-reranker-eval`) :
+
+| Mode | nDCG@5 | MRR@10 | Recall@5 | Latence moy. |
+|---|---:|---:|---:|---:|
+| aucun | 0,6498 | 0,5798 | 0,8929 | 167,5 ms |
+| origine | 0,7794 | 0,7275 | 0,9545 | 513,3 ms |
+| adapte | **0,7976** | **0,7467** | **0,9643** | 828,7 ms |
+
+L'adapte gagne +0,0181 nDCG@5 et +0,0192 MRR@10 sur l'origine (rang moyen
+1,977 -> 1,860 ; 147 promus / 31 demotes contre 142 / 42), mais **regresse sur
+les fiches de securite** (nDCG@5 0,822 contre 0,867 sans reranker). Sur les 20
+questions L3 rejouees dans le graphe complet avec le cache deux phases et le
+serveur prechauffe (sous 10 Gio, pics 8,46-8,49 Gio), le mode `adapte` donne
+17/20 reponses sourcees, 18/20 citations attendues, 22/23 verifications
+soutenues (Q10 cite `asc_proc_consignation p.2` au lieu de
+`asc_fiche_secu_elec p.2`, 1 verification `unsupported`), contre 17/20, 20/20,
+23/23 pour `aucun` (campagne L3) et 16/20, 18/20, 23/26 pour `origine` : aucun
+gain de qualite des reponses finales, le reclassement modeste ne se propage
+pas. En consequence le reranker reste **desactive par defaut**
+(`MAINTIDOC_RERANKER=aucun`), `adapte` disponible en option ; le surcout de
+latence (+315 ms par rapport a l'origine) vient de l'adaptateur non fusionne.
+Detail dans `docs/reranker_results.md` et l'ADR 0005.
+
+Qualite : `ruff check .` et `mypy` (78 fichiers) propres, **125 tests**
+passent. `.env.example` passe a `127.0.0.1:6333` (la resolution IPv6 de
+`localhost` ajoutait environ 2 s par requete Qdrant avec httpx), documente ;
+`tasks.ps1` gagne `gen-dataset`, `entrainer-reranker`, `eval-reranker` ;
+`docs/ft_dataset_card.md` et `docs/reranker_results.md` rediges, README, ADR
+0005, plan de phases et journal mis a jour. Le ZIP L2 et `docs/livrable-2/`
+sont intacts (`git diff v0.2-L2 -- docs/livrable-2` vide).
+
+**Casse / ouvert.** Aucun echec bloquant. Le gain du reranker adapte est reel
+mais modeste et localement negatif (fiches de securite, Q10/Q15 en reponse
+finale) ; il faudrait des questions libres de techniciens, plus de fiches de
+securite au train et une fusion des poids LoRA pour reduire la latence. Les
+200 questions supplementaires (scenarios a 150) ne sont pas encore evaluees.
+L'echantillon de 150 paires est un controle automatique, pas une annotation
+humaine.
+
+**Suivant.** Etendre l'evaluation aux 150 scenarios, puis phase 8
+(conteneurs applicatifs et demonstration).

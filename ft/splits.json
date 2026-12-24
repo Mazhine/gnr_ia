@@ -1,0 +1,152 @@
+{
+  "controles": {
+    "controle_fuite": "ok",
+    "documents_par_split": {
+      "test": [
+        "asc_fiche_secu_cuvette",
+        "asc_fiche_secu_elec",
+        "asc_histo_a_2025",
+        "asc_histo_b_2025",
+        "asc_note_service",
+        "asc_proc_scannee",
+        "pa_codes_defaut",
+        "pa_manuel_pa01",
+        "pa_manuel_pg01",
+        "pa_manuel_scanne",
+        "pa_proc_degagement"
+      ],
+      "train": [
+        "asc_codes_defaut",
+        "asc_manuel_a",
+        "asc_manuel_a_v2",
+        "asc_manuel_mc",
+        "asc_proc_consignation",
+        "asc_proc_deblocage",
+        "asc_proc_entretien_mensuel",
+        "pa_contrat_maintenance",
+        "pa_fiche_secu_pincement",
+        "pa_fiche_secu_vent",
+        "pa_histo_pa01",
+        "pa_histo_pg01",
+        "pa_proc_reglage_capteurs"
+      ],
+      "val": [
+        "asc_controle_periodique",
+        "asc_manuel_en",
+        "pa_manuel_en",
+        "pa_note_internet",
+        "pa_proc_entretien",
+        "pa_proc_scannee"
+      ]
+    },
+    "documents_sans_triplet": [
+      "asc_photo_armoire",
+      "asc_photo_boite_cabine",
+      "asc_photo_plaque",
+      "asc_schema_armoire",
+      "asc_schema_boucle_secu",
+      "pa_photo_boite_cmd",
+      "pa_photo_plaque",
+      "pa_photo_voyant",
+      "pa_schema_boucle",
+      "pa_schema_moteur"
+    ]
+  },
+  "documents_par_split": {
+    "test": [
+      "asc_fiche_secu_cuvette",
+      "asc_fiche_secu_elec",
+      "asc_histo_a_2025",
+      "asc_histo_b_2025",
+      "asc_note_service",
+      "asc_proc_scannee",
+      "asc_schema_boucle_secu",
+      "pa_codes_defaut",
+      "pa_manuel_pa01",
+      "pa_manuel_pg01",
+      "pa_manuel_scanne",
+      "pa_proc_degagement"
+    ],
+    "train": [
+      "asc_codes_defaut",
+      "asc_manuel_a",
+      "asc_manuel_a_v2",
+      "asc_manuel_mc",
+      "asc_photo_armoire",
+      "asc_photo_boite_cabine",
+      "asc_proc_consignation",
+      "asc_proc_deblocage",
+      "asc_proc_entretien_mensuel",
+      "asc_schema_armoire",
+      "pa_contrat_maintenance",
+      "pa_fiche_secu_pincement",
+      "pa_fiche_secu_vent",
+      "pa_histo_pa01",
+      "pa_histo_pg01",
+      "pa_proc_reglage_capteurs",
+      "pa_schema_boucle"
+    ],
+    "val": [
+      "asc_controle_periodique",
+      "asc_manuel_en",
+      "asc_photo_plaque",
+      "pa_manuel_en",
+      "pa_note_internet",
+      "pa_photo_boite_cmd",
+      "pa_photo_plaque",
+      "pa_photo_voyant",
+      "pa_proc_entretien",
+      "pa_proc_scannee",
+      "pa_schema_moteur"
+    ]
+  },
+  "echantillon_verification": {
+    "conformes": 150,
+    "fichier": "verification_echantillon.csv",
+    "total": 150
+  },
+  "graine": 42,
+  "minage": {
+    "doublons_ecartes": 0,
+    "jaccards_negatifs": {
+      "max": 0.74,
+      "moyenne": 0.1661
+    },
+    "motifs": {
+      "autre_famille": 67,
+      "meme_famille": 250,
+      "meme_famille_autre_equipement": 576
+    },
+    "rangs_negatifs": {
+      "max": 50,
+      "mediane": 21,
+      "min": 5
+    },
+    "requetes_generees": 893,
+    "sans_negatif": 0
+  },
+  "par_famille": {
+    "ascenseurs": 450,
+    "portes": 443
+  },
+  "par_type_document": {
+    "codes_alarme": 28,
+    "fiche_securite": 87,
+    "historique": 56,
+    "manuel": 456,
+    "procedure": 266
+  },
+  "repartition": {
+    "test": 308,
+    "train": 476,
+    "val": 109
+  },
+  "sha256_splits": {
+    "test": "0a77da4b025620ab1f2706e00f1d0caa0a6416ab1f2c943851cd1f63d25809d9",
+    "train": "8c39f7bde2f5a5a48a5127a823cbbe6e7e8ceea172c28ea63fd78447d574b51e",
+    "val": "66ed55e2e96fd2dddcbe5ec2270b88362c7a6ff5ad05aca5039bf85c6edc5709"
+  },
+  "sha256_triples": "41d328cf3f22b467a6b6e13fb66ed3a77004e2de115be3011dc0fe3db63a6e92",
+  "source": "elements.jsonl",
+  "total_triplets": 893
+}

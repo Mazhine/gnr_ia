@@ -1,0 +1,332 @@
+{
+  "adaptateur": {
+    "dossier": "C:\\Users\\mazin\\AppData\\Local\\maintidoc\\models\\bge-reranker-v2-m3-lora",
+    "fichiers": {
+      "README.md": {
+        "octets": 5170,
+        "sha256": "d70e91741b39254c067222ce160fbd773316cd5f031d6054af00e61916c47252"
+      },
+      "adapter_config.json": {
+        "octets": 1314,
+        "sha256": "541bb2b9cdb2b638e50ffc124da5cb29d7d2c2b06940df3a3399d751c5a7917e"
+      },
+      "adapter_model.safetensors": {
+        "octets": 16298794,
+        "sha256": "0c2b0f78bb899fec93bb413ae3a877ecf9d8c2fc699409d8229546d6884261de"
+      }
+    },
+    "mlflow_run_id": "c14603c4435f4879b4151b9aead48c92",
+    "octets": 16305278,
+    "sha256": "aac8d82fff7d94fb22a79cb6ded054c72d33f3a15362b35e0c58f43535a890a1"
+  },
+  "comparaisons": {
+    "adapte_vs_aucun": {
+      "latence_moyenne_ms": 661.2,
+      "mrr_10": 0.16692,
+      "mrr_10_page": 0.20807,
+      "ndcg_5": 0.14775,
+      "ndcg_5_page": 0.17238,
+      "recall_5": 0.07143,
+      "top1": 0.22403
+    },
+    "adapte_vs_origine": {
+      "latence_moyenne_ms": 315.3,
+      "mrr_10": 0.01917,
+      "mrr_10_page": 0.0075,
+      "ndcg_5": 0.01815,
+      "ndcg_5_page": 0.00741,
+      "recall_5": 0.00974,
+      "top1": 0.01948
+    },
+    "origine_vs_aucun": {
+      "latence_moyenne_ms": 345.9,
+      "mrr_10": 0.14775,
+      "mrr_10_page": 0.20057,
+      "ndcg_5": 0.12961,
+      "ndcg_5_page": 0.16497,
+      "recall_5": 0.06169,
+      "top1": 0.20455
+    }
+  },
+  "configuration": "texte",
+  "infos_execution": {
+    "duree_adapte_s": 203.69,
+    "duree_origine_s": 106.57,
+    "n_requetes": 308,
+    "ram_pic_gio": 7.25
+  },
+  "modes": {
+    "adapte": {
+      "demotes": 31,
+      "latence_moyenne_ms": 828.6935064935066,
+      "mrr_10": 0.7466872727272728,
+      "mrr_10_page": 0.8454158116883118,
+      "n": 308,
+      "ndcg_10": 0.808716461038961,
+      "ndcg_5": 0.7975806493506494,
+      "ndcg_5_page": 0.7809610714285714,
+      "par_famille": {
+        "ascenseurs": {
+          "mrr_10": 0.8262215789473684,
+          "n": 76.0,
+          "ndcg_5": 0.8620221052631578
+        },
+        "portes": {
+          "mrr_10": 0.7206329310344827,
+          "n": 232.0,
+          "ndcg_5": 0.7764705172413794
+        }
+      },
+      "par_type_document": {
+        "codes_alarme": {
+          "mrr_10": 0.6035714285714285,
+          "n": 14.0,
+          "ndcg_5": 0.7046407142857143,
+          "recall_5": 1.0
+        },
+        "fiche_securite": {
+          "mrr_10": 0.7823215,
+          "n": 40.0,
+          "ndcg_5": 0.82206875,
+          "recall_5": 0.95
+        },
+        "historique": {
+          "mrr_10": 0.8392850000000001,
+          "n": 28.0,
+          "ndcg_5": 0.8796760714285714,
+          "recall_5": 1.0
+        },
+        "manuel": {
+          "mrr_10": 0.7269483684210527,
+          "n": 190.0,
+          "ndcg_5": 0.7779158421052632,
+          "recall_5": 0.9526315789473684
+        },
+        "procedure": {
+          "mrr_10": 0.7949069444444444,
+          "n": 36.0,
+          "ndcg_5": 0.8464494444444445,
+          "recall_5": 1.0
+        }
+      },
+      "promus": 147,
+      "rang_moyen": 1.86,
+      "rang_page_moyen": 1.521,
+      "recall_5": 0.9642857142857143,
+      "taux_presence_top10": 0.9967532467532467,
+      "taux_presence_top5": 0.9642857142857143,
+      "top1": 0.6006493506493507
+    },
+    "aucun": {
+      "demotes": 0,
+      "latence_moyenne_ms": 167.45064935064937,
+      "mrr_10": 0.579767922077922,
+      "mrr_10_page": 0.6373435714285715,
+      "n": 308,
+      "ndcg_10": 0.6761143506493507,
+      "ndcg_5": 0.6498262987012987,
+      "ndcg_5_page": 0.6085819805194805,
+      "par_famille": {
+        "ascenseurs": {
+          "mrr_10": 0.7653507894736842,
+          "n": 76.0,
+          "ndcg_5": 0.8024693421052632
+        },
+        "portes": {
+          "mrr_10": 0.5189735344827586,
+          "n": 232.0,
+          "ndcg_5": 0.5998225431034483
+        }
+      },
+      "par_type_document": {
+        "codes_alarme": {
+          "mrr_10": 0.5988092857142858,
+          "n": 14.0,
+          "ndcg_5": 0.6743392857142857,
+          "recall_5": 0.9285714285714286
+        },
+        "fiche_securite": {
+          "mrr_10": 0.8291665,
+          "n": 40.0,
+          "ndcg_5": 0.8669592500000001,
+          "recall_5": 0.975
+        },
+        "historique": {
+          "mrr_10": 0.75,
+          "n": 28.0,
+          "ndcg_5": 0.7593521428571428,
+          "recall_5": 0.7857142857142857
+        },
+        "manuel": {
+          "mrr_10": 0.5161502105263158,
+          "n": 190.0,
+          "ndcg_5": 0.5945411578947368,
+          "recall_5": 0.8789473684210526
+        },
+        "procedure": {
+          "mrr_10": 0.49861083333333334,
+          "n": 36.0,
+          "ndcg_5": 0.6056305555555556,
+          "recall_5": 0.9444444444444444
+        }
+      },
+      "promus": 0,
+      "rang_moyen": 2.607,
+      "rang_page_moyen": 2.355,
+      "recall_5": 0.8928571428571429,
+      "taux_presence_top10": 0.974025974025974,
+      "taux_presence_top5": 0.8928571428571429,
+      "top1": 0.37662337662337664
+    },
+    "origine": {
+      "demotes": 42,
+      "latence_moyenne_ms": 513.349025974026,
+      "mrr_10": 0.7275133766233766,
+      "mrr_10_page": 0.8379173376623376,
+      "n": 308,
+      "ndcg_10": 0.7938610714285714,
+      "ndcg_5": 0.7794348376623377,
+      "ndcg_5_page": 0.773548474025974,
+      "par_famille": {
+        "ascenseurs": {
+          "mrr_10": 0.7899118421052631,
+          "n": 76.0,
+          "ndcg_5": 0.839728552631579
+        },
+        "portes": {
+          "mrr_10": 0.7070725,
+          "n": 232.0,
+          "ndcg_5": 0.759683448275862
+        }
+      },
+      "par_type_document": {
+        "codes_alarme": {
+          "mrr_10": 0.588095,
+          "n": 14.0,
+          "ndcg_5": 0.6921578571428572,
+          "recall_5": 1.0
+        },
+        "fiche_securite": {
+          "mrr_10": 0.738333,
+          "n": 40.0,
+          "ndcg_5": 0.7981645,
+          "recall_5": 0.975
+        },
+        "historique": {
+          "mrr_10": 0.8035707142857144,
+          "n": 28.0,
+          "ndcg_5": 0.8533139285714286,
+          "recall_5": 1.0
+        },
+        "manuel": {
+          "mrr_10": 0.716136,
+          "n": 190.0,
+          "ndcg_5": 0.7637663157894737,
+          "recall_5": 0.9368421052631579
+        },
+        "procedure": {
+          "mrr_10": 0.7706013888888888,
+          "n": 36.0,
+          "ndcg_5": 0.8177986111111112,
+          "recall_5": 0.9722222222222222
+        }
+      },
+      "promus": 142,
+      "rang_moyen": 1.977,
+      "rang_page_moyen": 1.544,
+      "recall_5": 0.9545454545454546,
+      "taux_presence_top10": 0.9967532467532467,
+      "taux_presence_top5": 0.9545454545454546,
+      "top1": 0.5811688311688312
+    }
+  },
+  "n_requetes": 308,
+  "par_type_document": {
+    "codes_alarme": {
+      "adapte": {
+        "mrr_10": 0.60357,
+        "ndcg_5": 0.70464,
+        "recall_5": 1.0
+      },
+      "aucun": {
+        "mrr_10": 0.59881,
+        "ndcg_5": 0.67434,
+        "recall_5": 0.92857
+      },
+      "origine": {
+        "mrr_10": 0.5881,
+        "ndcg_5": 0.69216,
+        "recall_5": 1.0
+      }
+    },
+    "fiche_securite": {
+      "adapte": {
+        "mrr_10": 0.78232,
+        "ndcg_5": 0.82207,
+        "recall_5": 0.95
+      },
+      "aucun": {
+        "mrr_10": 0.82917,
+        "ndcg_5": 0.86696,
+        "recall_5": 0.975
+      },
+      "origine": {
+        "mrr_10": 0.73833,
+        "ndcg_5": 0.79816,
+        "recall_5": 0.975
+      }
+    },
+    "historique": {
+      "adapte": {
+        "mrr_10": 0.83929,
+        "ndcg_5": 0.87968,
+        "recall_5": 1.0
+      },
+      "aucun": {
+        "mrr_10": 0.75,
+        "ndcg_5": 0.75935,
+        "recall_5": 0.78571
+      },
+      "origine": {
+        "mrr_10": 0.80357,
+        "ndcg_5": 0.85331,
+        "recall_5": 1.0
+      }
+    },
+    "manuel": {
+      "adapte": {
+        "mrr_10": 0.72695,
+        "ndcg_5": 0.77792,
+        "recall_5": 0.95263
+      },
+      "aucun": {
+        "mrr_10": 0.51615,
+        "ndcg_5": 0.59454,
+        "recall_5": 0.87895
+      },
+      "origine": {
+        "mrr_10": 0.71614,
+        "ndcg_5": 0.76377,
+        "recall_5": 0.93684
+      }
+    },
+    "procedure": {
+      "adapte": {
+        "mrr_10": 0.79491,
+        "ndcg_5": 0.84645,
+        "recall_5": 1.0
+      },
+      "aucun": {
+        "mrr_10": 0.49861,
+        "ndcg_5": 0.60563,
+        "recall_5": 0.94444
+      },
+      "origine": {
+        "mrr_10": 0.7706,
+        "ndcg_5": 0.8178,
+        "recall_5": 0.97222
+      }
+    }
+  },
+  "split": "test"
+}
