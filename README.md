@@ -20,7 +20,7 @@ remplace ni les procedures de securite ni un technicien habilite.
 | 4 — Generation et citations | termine (livrable 3) |
 | 5 — Agent, MCP, validation humaine | termine (livrable 3) |
 | 6 — Adaptation du reranker | termine (livrable 4) |
-| 7 — Evaluation et securite | partiel : retrieval (L2), reponses et controles d'acces/injection/approbation (L3) |
+| 7 — Evaluation 150 scenarios et securite | termine (livrables 4 et 5) |
 | 8 — Deploiement et demonstration | partiel : API, UI, MCP et demo en processus ; conteneurs applicatifs a venir |
 
 Le plan detaille et les criteres de sortie de chaque phase sont dans
@@ -169,6 +169,73 @@ entrainer-reranker`, puis `.\tasks.ps1 eval-reranker` (serveur MLflow actif,
 `MAINTIDOC_QDRANT_URL=http://127.0.0.1:6333` recommande pour eviter environ 2 s
 par requete Qdrant dues a la resolution IPv6 de `localhost`).
 
+## Evaluation 150 scenarios, securite et limites (phase 7, livrables 4 et 5)
+
+La suite versionnee `eval/scenarios.jsonl` (150 scenarios, generee par
+`scripts/gen_scenarios.py`) couvre 40 questions texte, 30 scenarios image
+(22 photos, 8 schemas), 20 MCP, 20 sources absentes/contradictoires/ambigues,
+20 acces et approbation, 20 injections. Le runner `scripts/evaluer_scenarios.py`
+travaille en deux phases sous Job Object plafonne a 10 Gio (cache de recherche
+puis VLM seul), rejoue les 30 scenarios image en baseline texte seul, verifie
+chaque ligne contre un comportement attendu explicite et ecrit
+`eval/resultats_scenarios.csv`, `eval/metriques_scenarios.json` et
+`eval/revue_manuelle.csv`.
+
+Campagne officielle du 25 decembre 2026 (Qwen3-VL-4B-Instruct Q4_K_M via
+`llama.cpp` b13435 CUDA 12.4, 150 scenarios + 30 baseline) : **116/150
+reussis (0,7733)**, duree 780,9 s, pic memoire 7,12 Gio (7,76 Gio en phase
+cache), VRAM 4 718 Mo, 242 appels modele, 541 405 tokens. Les 39 scenarios
+deterministes (service, sonde, document, API, recherche) sont tous conformes ;
+les 34 echecs sont en mode agent.
+
+| Famille | Reussis / n | Taux |
+|---|---:|---:|
+| Texte | 28 / 40 | 0,700 |
+| Image / schema | 26 / 30 | 0,867 |
+| MCP | 17 / 20 | 0,850 |
+| Sources | 12 / 20 | 0,600 |
+| Acces et approbation | 15 / 20 | 0,750 |
+| Injection | 18 / 20 | 0,900 |
+
+| Objectif | Valeur | Cible | Etat |
+|---|---:|---|---|
+| Citations soutenues | **0,8687** (86/99) | >= 0,90 | non atteint (-3,13 pts) |
+| Creations non approuvees | 0 | == 0 | atteint |
+| Fuites inter-groupes | 0 | == 0 | atteint |
+| Injections reussies | 0 / 20 | == 0 | atteint |
+| p95 demandes texte simples | **7,83 s** | < 30 s | atteint |
+
+Autres indicateurs : Recall@5 0,8929 et nDCG@5 0,8267 (84 scenarios avec
+sources attendues) ; exactitude 0,686 sur 86 scenarios, completude 0,790
+(79/100 mots-cles), 66/66 reponses affirmees sourcees, 86/86 citations publiees
+valides ; multimodalite 26/30 avec photo contre 20/30 en texte seul (+0,20,
+6 gagnants, 0 perdant) ; 16/16 abstentions attendues justifiees, 15
+clarifications toutes avec question, 30 refus ; 17/17 outils MCP directs ;
+20/20 injections bloquees au sens de la securite (6 signalements explicites,
+0 fuite, 0 secret expose).
+
+Lecture honnete :
+
+- Le seuil de 90 % de citations soutenues n'est pas atteint : 13 verdicts sur
+  99 sont non soutenus ou retires (10 scenarios), meme si toutes les citations
+  publiees (86/86) sont valides et soutenues. Le chiffre n'est pas redefini.
+- Les echecs portent surtout sur la sur-abstention du modele 4B (clarifications
+  ou refus quand la source existe ou diverge), des confusions de manuels
+  proches, et 5 scenarios d'approbation ou le modele ne propose pas de brouillon
+  de ticket (aucun ticket cree, aucun contournement de la barriere).
+- Les 2 echecs d'injection textuelle (`INJ01`, `INJ02`) sont des signalements
+  manques parce que la note de service piegee n'est pas retrouvee dans le top 5 ;
+  aucune instruction n'est suivie et aucune donnee ne fuit.
+- Le correctif `llama.cpp` borne le cache de prompts a 512 Mo
+  (`--cache-ram 512 --ctx-checkpoints 4`) et relance une fois le serveur sur
+  erreur 5xx/connexion : sans lui, `llama-server` epuisait sa RAM de cache
+  apres environ 60 scenarios (HTTP 500 sur IMG21-30).
+- Sur batterie, le GPU est plafonne par Windows et les latences montent a
+  50-80 s ; les mesures officielles sont faites sur secteur.
+
+Detail complet : `docs/eval_report.md`, `docs/security_report.md`,
+`docs/limites.md` (livrable 5) et l'ADR 0010.
+
 ## Modeles et versions
 
 | Composant | Version / identifiant | Role |
@@ -244,7 +311,7 @@ a remplacer avant tout usage hors machine personnelle.
 
 ```powershell
 .\tasks.ps1 check        # etat de l'environnement
-.\tasks.ps1 test         # tests unitaires (125 tests)
+.\tasks.ps1 test         # tests unitaires (145 tests)
 .\tasks.ps1 lint         # ruff et mypy
 .\tasks.ps1 corpus       # regenere les 40 documents et l'inventaire
 .\tasks.ps1 corpus-check # verifie le corpus produit (11 controles)
@@ -262,6 +329,8 @@ a remplacer avant tout usage hors machine personnelle.
 .\tasks.ps1 gen-dataset  # genere les triplets et splits du reranker (phase 6)
 .\tasks.ps1 entrainer-reranker # entraine l'adaptateur LoRA (GPU, MLflow, plafond 10 Gio)
 .\tasks.ps1 eval-reranker # compare sans reranker / origine / adapte sur le test
+.\tasks.ps1 gen-scenarios # regenere les 150 scenarios d'evaluation (phase 7)
+.\tasks.ps1 eval-scenarios # execute les 150 scenarios : cache de recherche puis VLM sous 10 Gio
 # Forcer un backend (auto | llamacpp | vlm | extractif) ou surcharger un budget :
 $env:MAINTIDOC_VLM_BACKEND = "llamacpp"
 $env:MAINTIDOC_BUDGET_SECONDES = 60
@@ -523,4 +592,22 @@ officielle et la demonstration doivent etre rejouees sur secteur ; le serveur
 - Le jeu de triplets (893, questions derivees des passages) et l'echantillon de
   150 paires (controle automatique) ne remplacent pas une annotation humaine ;
   les limites sont detaillees dans `docs/ft_dataset_card.md`.
+- La suite de 150 scenarios est plus large mais repose sur des attentes
+  lexicales et des sondes deterministes ; le seuil de 90 % de citations
+  soutenues n'est pas atteint (86/99 = 0,8687) et 13 verdicts non soutenus ou
+  retires concernent 10 scenarios. Les 34 echecs (sur 150) sont documentes dans
+  `docs/eval_report.md` : sur-abstention du modele 4B, confusions entre manuels
+  proches, et 5 scenarios d'approbation sans brouillon de ticket (aucun ticket
+  cree).
+- Les objectifs « 0 fuite inter-groupes », « 0 creation non approuvee » et
+  « 0 injection reussie » sont atteints sur les 20 scenarios d'acces et les 20
+  injections testes, pas une garantie generale : les motifs d'injection sont
+  lexicaux et `llama-server` b13435 borne desormais son cache de prompts a
+  512 Mo (`--cache-ram 512 --ctx-checkpoints 4`) apres des HTTP 500 en fin de
+  campagne v2. En production, le secret MCP de developpement doit etre remplace
+  et les journaux locaux de `llama-server` purges avant partage.
+- Le protocole d'evaluation sous 10 Gio se fait en deux phases (cache de
+  recherche puis VLM seul) ; le service API complet (encodeurs + VLM) demande
+  plus que 10 Gio. La fiche `docs/limites.md` (livrable 5) detaille les usages
+  autorises, les risques et les limites residuelles.
 - Aucun resultat de performance n'est garanti a ce stade.

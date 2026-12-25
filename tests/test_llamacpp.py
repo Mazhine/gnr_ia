@@ -55,6 +55,13 @@ def test_la_commande_expose_le_modele_et_le_mmproj(tmp_path: Path) -> None:
     assert "--alias" in commande
 
 
+def test_la_commande_borne_le_cache_de_prompts(tmp_path: Path) -> None:
+    modele = _modele(tmp_path)
+    commande = modele._commande(9000)
+    assert commande[commande.index("--cache-ram") + 1] == "512"
+    assert commande[commande.index("--ctx-checkpoints") + 1] == "4"
+
+
 def test_le_demarrage_refuse_des_fichiers_absents(tmp_path: Path) -> None:
     with pytest.raises(ModeleIndisponible, match="introuvable"):
         _modele(tmp_path).demarrer()

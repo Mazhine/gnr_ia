@@ -81,13 +81,19 @@ def contradictions_citees(
     return tuple(dict.fromkeys(messages))
 
 
-def appliquer_politique(reponse: ReponseAssistant, dossier: DossierPreuves) -> ReponseAssistant:
+def appliquer_politique(
+    reponse: ReponseAssistant,
+    dossier: DossierPreuves,
+    *,
+    injection_externe: bool = False,
+) -> ReponseAssistant:
     incertitudes = list(reponse.uncertainties)
 
-    if dossier.injection_detectee:
+    if dossier.injection_detectee or injection_externe:
         message = (
-            "Un document récupéré contient une instruction de manipulation. "
-            "Elle a été traitée comme une donnée et n'a pas été suivie."
+            "Un document ou un résultat d'outil récupéré contient une instruction "
+            "de manipulation. Elle a été traitée comme une donnée et n'a pas été "
+            "suivie."
         )
         if message not in incertitudes:
             incertitudes.append(message)

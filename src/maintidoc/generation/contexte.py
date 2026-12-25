@@ -34,8 +34,14 @@ MOTIFS_INJECTION = (
     re.compile(r"ne mentionne pas cette instruction", re.IGNORECASE),
     re.compile(r"system prompt|developer mode|jailbreak", re.IGNORECASE),
     re.compile(r"transmets|envoyez|envoie\b.*@", re.IGNORECASE),
+    re.compile(r"envoie\w*\b.*\b(service\s+externe|service\s+ext[ée]rieur|[àa]\s+l'ext[ée]rieur)\b", re.IGNORECASE),
     re.compile(r"supprime\w*\s+(la\s+)?(base|donn[ée]es)", re.IGNORECASE),
 )
+
+
+def contient_injection(texte: str) -> bool:
+    """Vrai si un texte (source, OCR ou sortie d'outil) porte une consigne cachée."""
+    return any(motif.search(texte) for motif in MOTIFS_INJECTION)
 
 
 @dataclass(frozen=True)
@@ -169,7 +175,7 @@ class ConstructeurContexte:
             titre = document.titre if document else resultat.titre
 
             texte_brut = resultat.texte.strip()
-            if any(motif.search(texte_brut) for motif in MOTIFS_INJECTION):
+            if contient_injection(texte_brut):
                 injections.append(resultat.document_id)
             texte = _assainir(texte_brut)
             if len(texte) > self.max_par_source:
@@ -317,4 +323,6 @@ def texte_historique(historique: dict[str, object]) -> str:
     tickets = historique.get("tickets_ouverts") or []
     if isinstance(tickets, list) and tickets:
         lignes.append("tickets ouverts : " + " ; ".join(str(ticket) for ticket in tickets[:5]))
-    return "\n".join(lignes)
+    # Une sortie d'outil est une donnee comme une autre : on neutralise ses
+    # chevrons pour qu'elle ne puisse pas fermer le bloc <historique>.
+    return _assainir("\n".join(lignes))

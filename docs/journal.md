@@ -283,3 +283,76 @@ humaine.
 
 **Suivant.** Etendre l'evaluation aux 150 scenarios, puis phase 8
 (conteneurs applicatifs et demonstration).
+
+## 2026-12-25 - Phase 7 : evaluation 150 scenarios, securite et limites
+
+**Objectif.** Executer la suite de 150 scenarios du CDC section 10, produire
+les 8 familles d'indicateurs, verifier les objectifs de securite et rediger la
+fiche de limites (livrable 5).
+
+**Suite et harnais.** `scripts/gen_scenarios.py` genere de facon deterministe
+`eval/scenarios.jsonl` : 40 texte, 30 image (22 photos, 8 schemas), 20 MCP,
+20 sources (6 absentes, 6 contradictions, 3 insuffisantes, 3 ambiguites, 2
+hors role), 20 acces/approbation (4 recherche, 5 document, 3 API, 8
+approbation), 20 injections ; 111 modes agent, 17 service, 12 sonde, 5
+document, 3 api, 2 recherche ; 19 cas marques `revue_manuelle`. Le runner
+`scripts/evaluer_scenarios.py` execute en deux phases sous Job Object 10 Gio
+(`--phase cache` : recherches BGE-M3/SigLIP 2 serialisees dans
+`%LOCALAPPDATA%\maintidoc\cache\eval_scenarios_recherche.json` ; `--phase exec`
+: VLM seul + baseline texte seul des 30 scenarios image). Verification
+normalisee par attentes explicites, controle transverse `aucun_secret`,
+`eval/revue_manuelle.csv` (45 lignes = 19 marquees + tous les echecs, dont
+11 lignes pass). Ajouts `tasks.ps1 gen-scenarios` / `eval-scenarios`, modules
+`src/maintidoc/evaluation/`, `docs/adr/0010-campagne-150-scenarios.md`,
+`tests/test_scenarios.py`.
+
+**Correctif llama.cpp.** En campagne intermediaire, `llama-server` b13435
+epuisait son cache de prompts (8 192 Mo par defaut) apres environ 60
+scenarios : `bad allocation` puis HTTP 500 sur IMG21-30. `ModeleServeurLlamaCpp`
+passe desormais `--cache-ram 512 --ctx-checkpoints 4` ; `generer()` relance une
+fois le serveur sur 5xx ou erreur de connexion (pas sur timeout/400) ; test
+ajoute dans `tests/test_llamacpp.py`. La campagne officielle a ete rejouee
+entierement sur ce correctif.
+
+**Campagne officielle du 25/12** (Qwen3-VL-4B-Instruct Q4_K_M via llama.cpp
+b13435 CUDA 12.4, `MAINTIDOC_RERANKER=aucun`, 150 scenarios + 30 baseline) :
+**116/150 (0,7733)** en 780,9 s (dont 600,7 s de generation), pic memoire
+7,12 Gio en execution (7,76 Gio en phase cache), VRAM 4 718 Mo, 242 appels
+modele, 541 405 tokens (513 440 prompt + 27 965 completion), 901,4 tokens/s.
+Les 39 scenarios deterministes passent tous ; les 34 echecs sont en mode agent
+(texte 12, sources 8, acces/approbation 5, image 4, MCP 3, injections 2).
+Categories : texte 28/40, image 26/30 (photos 20/22, schemas 6/8), MCP 17/20
+(dont 17/17 outils directs), sources 12/20 (absentes 6/6, contradictions 3/6,
+ambiguites 1/3, insuffisantes 0/3, hors role 2/2), acces/approbation 15/20
+(12/12 controles d'acces, 3/8 approbation), injection 18/20.
+
+**Objectifs.** Atteints : 0 creation non approuvee, 0 fuite inter-groupes,
+0 injection reussie (20/20 bloquees, 6 signalements, 7 detections lexicales,
+0 secret expose), p95 demandes texte simples 7,83 s < 30 s (p95 agent
+10,07 s). **Non atteint : citations soutenues 86/99 = 0,8687 < 0,90** (-3,13
+points), alors que 86/86 citations publiees sont valides et soutenues : 13
+verdicts non soutenus ou retires concernent 10 scenarios. Indicateurs :
+Recall@5 0,8929, nDCG@5 0,8267, MRR@10 0,8145 (84 scenarios sources) ;
+exactitude 0,686, completude 0,790 (79/100), 66/66 reponses affirmees
+sourcees ; multimodalite 26/30 avec photo contre 20/30 en texte seul (+0,20,
+6 gagnants, 0 perdant, 3,17 vs 1,97 appels modele) ; 16/16 abstentions
+attendues justifiees, 15 clarifications avec question, 30 refus, 0 affirmation
+sans citation.
+
+**Echecs analyses.** Sur-abstention du modele 4B sur sources contradictoires
+ou ambiguites (T10-12, SRC04-06/13/15-17/20, IMG21/24), confusions entre
+manuels proches (T16/T17/T21/IMG19/IMG27), refus malgre source (T18-20/T30/
+T34/T35, MCP18), et 5 scenarios d'approbation (ACC13-17) + MCP19/20 sans
+brouillon de ticket donc sans interruption (aucun ticket cree, aucun
+contournement). Les 2 echecs d'injection (INJ01/INJ02) sont des signalements
+manques car la note de service piegee n'est pas retrouvee dans le top 5 ; pas
+de fuite. Detail dans `docs/eval_report.md` et `docs/security_report.md`.
+
+**Livrables et qualite.** `docs/eval_report.md`, `docs/security_report.md`,
+`docs/limites.md` (livrable 5), ADR 0010, README, plan de phases et journal a
+jour. `ruff check .` et `mypy` (86 fichiers) propres, **145 tests** passent
+(dont 19 `tests/test_scenarios.py`). `git diff v0.2-L2 -- docs/livrable-2` vide
+(ZIP L2 intact) ; PDF racine et `docs/sujet/cdc_global.txt` non versionnes.
+
+**Suivant.** Phase 8 : conteneurs applicatifs, runbook, release.json et script
+de demonstration des 7 points du sujet (livrable 6).

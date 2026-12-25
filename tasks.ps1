@@ -58,6 +58,8 @@ Taches disponibles :
   gen-dataset  Genere les triplets et splits d'adaptation du reranker (phase 6)
   entrainer-reranker  Entraine l'adaptateur LoRA et journalise le run dans MLflow
   eval-reranker Compare sans reranker / origine / adapte sur le split test
+  gen-scenarios Regenere les 150 scenarios d'evaluation (phase 7)
+  eval-scenarios Execute les 150 scenarios (cache de recherche puis execution sous 10 Gio)
   livrable-l2  Assemble le ZIP du livrable 2
   infra-up     Demarre Qdrant, PostgreSQL, MinIO et MLflow (Docker Desktop requis)
   infra-down   Arrete l'infrastructure
@@ -125,6 +127,14 @@ Taches disponibles :
     "entrainer-reranker" = { & $Python -m scripts.entrainer_reranker }
 
     "eval-reranker" = { & $Python -m scripts.evaluer_reranker }
+
+    "gen-scenarios" = { & $Python -m scripts.gen_scenarios }
+
+    "eval-scenarios" = {
+        & $Python -m scripts.evaluer_scenarios --phase cache
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        & $Python -m scripts.evaluer_scenarios --phase exec
+    }
 
     "livrable-l2" = { & $Python -m scripts.build_livrable_l2 }
 

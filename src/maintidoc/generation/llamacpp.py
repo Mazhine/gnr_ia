@@ -46,6 +46,8 @@ class ModeleServeurLlamaCpp:
         timeout_demarrage: float = 120.0,
         timeout_requete: float = 300.0,
         journal: Path | None = None,
+        cache_ram_mo: int = 512,
+        checkpoints_contexte: int = 4,
     ) -> None:
         self.nom = nom
         self.modele = Path(modele)
@@ -57,10 +59,13 @@ class ModeleServeurLlamaCpp:
         self.timeout_demarrage = timeout_demarrage
         self.timeout_requete = timeout_requete
         self.journal = journal
+        self.cache_ram_mo = cache_ram_mo
+        self.checkpoints_contexte = checkpoints_contexte
         self._process: subprocess.Popen[bytes] | None = None
         self._port: int | None = None
         self._verrou = threading.Lock()
         self._flux_journal: Any = None
+        self.derniere_usage: dict[str, int] = {}
 
     @property
     def charge(self) -> bool:
@@ -85,6 +90,13 @@ class ModeleServeurLlamaCpp:
             str(port),
             "-np",
             "1",
+            # Le cache de prompts en RAM (8 Gio par defaut) accumule les etats
+            # de slots au fil des requetes et finit en « bad allocation » sur
+            # une campagne longue ; on le borne et on limite les checkpoints.
+            "--cache-ram",
+            str(self.cache_ram_mo),
+            "--ctx-checkpoints",
+            str(self.checkpoints_contexte),
             "--alias",
             "maintidoc",
         ]
@@ -203,6 +215,24 @@ class ModeleServeurLlamaCpp:
             "stream": False,
         }
 
+    def _envoyer(self, port: int, charge: dict[str, Any]) -> dict[str, Any]:
+        requete = urllib.request.Request(
+            f"http://127.0.0.1:{port}/v1/chat/completions",
+            data=json.dumps(charge, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(requete, timeout=self.timeout_requete) as reponse:
+                donnees = json.loads(reponse.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as erreur:
+            raise ModeleIndisponible(
+                f"appel llama-server impossible : {type(erreur).__name__}: {erreur}"
+            ) from erreur
+        if not isinstance(donnees, dict):
+            raise ModeleIndisponible("reponse llama-server illisible")
+        return donnees
+
     def generer(
         self,
         systeme: str,
@@ -212,25 +242,41 @@ class ModeleServeurLlamaCpp:
         max_new_tokens: int = 400,
     ) -> str:
         with self._verrou:
+            charge = self._construire_requete(systeme, utilisateur, images, max_new_tokens)
             self.demarrer()
             assert self._port is not None
-            charge = self._construire_requete(systeme, utilisateur, images, max_new_tokens)
-            requete = urllib.request.Request(
-                f"http://127.0.0.1:{self._port}/v1/chat/completions",
-                data=json.dumps(charge, ensure_ascii=False).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
             try:
-                with urllib.request.urlopen(requete, timeout=self.timeout_requete) as reponse:
-                    donnees = json.loads(reponse.read().decode("utf-8"))
-            except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as erreur:
-                raise ModeleIndisponible(
-                    f"appel llama-server impossible : {type(erreur).__name__}: {erreur}"
-                ) from erreur
+                donnees = self._envoyer(self._port, charge)
+            except ModeleIndisponible as erreur:
+                # Un serveur usage (cache memoire sature, processus tombe) est
+                # relance une fois : la requete est rejouee sans dupliquer
+                # d'effet de bord, la generation etant sans etat cote serveur.
+                cause = erreur.__cause__
+                reessayable = (
+                    isinstance(cause, urllib.error.HTTPError) and cause.code >= 500
+                ) or isinstance(cause, ConnectionError) or (
+                    isinstance(cause, urllib.error.URLError)
+                    and isinstance(cause.reason, ConnectionError)
+                )
+                if not reessayable:
+                    raise
+                self.liberer()
+                self.demarrer()
+                assert self._port is not None
+                donnees = self._envoyer(self._port, charge)
         choix = donnees.get("choices") or []
         if not isinstance(choix, list) or not choix:
             raise ModeleIndisponible("reponse llama-server sans choix")
+        usage = donnees.get("usage")
+        self.derniere_usage = (
+            {
+                str(cle): int(valeur)
+                for cle, valeur in usage.items()
+                if isinstance(valeur, (int, float))
+            }
+            if isinstance(usage, dict)
+            else {}
+        )
         message = choix[0].get("message") if isinstance(choix[0], dict) else None
         contenu = message.get("content") if isinstance(message, dict) else ""
         return str(contenu or "").strip()

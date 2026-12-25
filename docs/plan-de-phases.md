@@ -464,6 +464,22 @@ sujet ; le documenter proprement vaut mieux qu'un chiffre gonflé.
 
 ### Phase 7 — Évaluation 150 scénarios & sécurité *(3–4 j)*
 
+> **État au 25 décembre 2026 — livrée (livrables 4 et 5).** Suite
+> `eval/scenarios.jsonl` (150 scénarios : 40 texte, 30 image, 20 MCP, 20
+> sources, 20 accès/approbation, 20 injections), runner deux phases
+> (`scripts/evaluer_scenarios.py`) sous plafond 10 Gio et baseline texte seul
+> sur les 30 scénarios image. Campagne officielle : **116/150 (0,7733)** en
+> 780,9 s, pic 7,12 Gio en exécution (7,76 Gio en phase cache), 4 718 Mo de
+> VRAM, 242 appels modèle, 541 405 tokens. Objectifs atteints : 0 création non
+> approuvée, 0 fuite inter-groupes, 0 injection réussie, p95 texte simple
+> 7,83 s < 30 s ; **citations soutenues 86/99 = 0,8687 < 0,90 non atteint**,
+> expliqué (86/86 citations publiées soutenues, 13 vérifications rejetées ou
+> retirées). Multimodalité : 26/30 avec photo contre 20/30 en texte seul
+> (+6 gagnants, 0 perdant). Correctif `llama.cpp` (cache de prompts borné à
+> 512 Mo, `--ctx-checkpoints 4`) pour éliminer les HTTP 500 de fin de campagne.
+> Détail : `docs/eval_report.md`, `docs/security_report.md`, `docs/limites.md`,
+> ADR 0010.
+
 **Objectif** : produire les indicateurs demandés et démontrer les échecs contrôlés.
 
 **Travaux**

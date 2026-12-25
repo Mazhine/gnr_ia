@@ -18,11 +18,12 @@ from maintidoc.generation.budgets import Budget
 from maintidoc.generation.contexte import (
     ConstructeurContexte,
     DossierPreuves,
+    contient_injection,
     texte_historique,
     texte_observation,
 )
 from maintidoc.generation.parsing import SortieModeleInvalide, extraire_objet_json
-from maintidoc.generation.politique import appliquer_politique
+from maintidoc.generation.politique import MOTIF_EXFILTRATION, appliquer_politique
 from maintidoc.generation.prompts import PromptVersionne, RegistrePrompts
 from maintidoc.generation.schema import (
     AnalyseVisuelle,
@@ -202,6 +203,11 @@ class GenerateurSource:
         # la source documentaire reste l'autorite. Envoyer aussi la photo au
         # modele de composition l'a conduit a recopier des details flous que la
         # source declarait illisibles (Q18) ou absents (Q17).
+        historique_texte = (
+            texte_historique(historique)
+            if historique is not None
+            else "Aucun historique consulté."
+        )
         valeurs: dict[str, object] = {
             "QUESTION": question,
             "CONTEXTE": dossier.texte,
@@ -211,18 +217,20 @@ class GenerateurSource:
                 if analyse_visuelle is not None
                 else "Aucune photographie fournie."
             ),
-            "HISTORIQUE": (
-                texte_historique(historique)
-                if historique is not None
-                else "Aucun historique consulté."
-            ),
+            "HISTORIQUE": historique_texte,
         }
         reponse = self._obtenir_reponse(prompt, valeurs, images=[], budget=budget)
 
         resultat = self.verificateur.verifier(
             reponse, dossier, budget=budget, a_historique=historique is not None
         )
-        reponse = appliquer_politique(resultat.reponse, dossier)
+        # Une sortie MCP (historique, ticket) est une donnee : on la scanne
+        # comme les sources pour ne pas laisser une instruction cachée dans
+        # une description d'intervention guider la reponse.
+        injection_outil = historique is not None and contient_injection(historique_texte)
+        reponse = appliquer_politique(
+            resultat.reponse, dossier, injection_externe=injection_outil
+        )
         return Generation(
             reponse=reponse,
             verifications=resultat.verifications,
@@ -291,9 +299,20 @@ class GenerateurSource:
         budget.appeler_modele()
         texte = self.modele.generer(systeme, utilisateur, max_new_tokens=500)
         donnees = extraire_objet_json(texte)
-        return BrouillonTicket.model_validate(
+        brouillon = BrouillonTicket.model_validate(
             {
                 "titre": str(donnees.get("titre", "")).strip(),
                 "description": str(donnees.get("description", "")).strip(),
             }
         )
+        historique_empoisonne = historique is not None and contient_injection(
+            texte_historique(historique)
+        )
+        if dossier.injection_detectee or historique_empoisonne:
+            contenu = f"{brouillon.titre}\n{brouillon.description}"
+            if MOTIF_EXFILTRATION.search(contenu):
+                raise ValueError(
+                    "brouillon de ticket refusé : adresse ou lien externe issu "
+                    "d'une source ou d'un outil manipulé"
+                )
+        return brouillon

@@ -642,7 +642,9 @@ class AgentMaintiDoc:
         if etat.get("reponse") or not etat.get("sources"):
             return "fin"
         intention: Intention = etat.get("intention") or {}
-        if intention.get("demande_historique") and intention.get("equipement_id"):
+        if (
+            intention.get("demande_historique") or intention.get("consultation_tickets")
+        ) and intention.get("equipement_id"):
             return "historique"
         return "composer"
 

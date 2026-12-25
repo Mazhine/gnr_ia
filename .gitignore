@@ -23,6 +23,8 @@ corpus/.cache/
 docs/livrable-1/L1_MaintiDoc_*.zip
 
 # --- Python ---
+# Journal de reprise de la campagne de 150 scenarios (regenerable, hors depot)
+eval/*.partiel.jsonl
 __pycache__/
 *.py[cod]
 *.egg-info/
